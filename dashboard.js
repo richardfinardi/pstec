@@ -106,11 +106,8 @@ function dateIso(v){
 }
 function monthOf(v){return dateIso(v).slice(0,7);}
 function fmtBRL(v){return brl.format(v);}
-function compact(v){
+function moneyValue(v){
  if(v===null||v===undefined||!Number.isFinite(v))return '—';
- var n=Math.abs(v),sign=v<0?'-':'';
- if(n>=1000000)return sign+'R$ '+(n/1000000).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';
- if(n>=10000)return sign+'R$ '+(n/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil';
  return fmtBRL(v);
 }
 function compactNumber(v){return v===null||v===undefined||!Number.isFinite(v)?'—':integer.format(v);}
@@ -118,7 +115,7 @@ function percent(v){return v===null||!Number.isFinite(v)?'—':v.toLocaleString(
 function esc(v){return text(v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function available(k){return status[k].ready;}
 function amount(r,keys){return number(field(r,keys));}
-function setValue(id,v,kind){var el=byId(id);if(!el)return;el.textContent=kind==='money'?compact(v):kind==='percent'?percent(v):compactNumber(v);el.title=kind==='money'&&v!==null&&v!==undefined?fmtBRL(v):el.textContent;}
+function setValue(id,v,kind){var el=byId(id);if(!el)return;el.textContent=kind==='money'?moneyValue(v):kind==='percent'?percent(v):compactNumber(v);el.title=kind==='money'&&v!==null&&v!==undefined?fmtBRL(v):el.textContent;}
 function sourceArray(json){
  if(Array.isArray(json))return json;
  var keys=['dados','data','registros','rows','items','results','resultado','faturamento'];
@@ -423,10 +420,7 @@ function upsertChart(id,config,emptyId,hasRows){
  charts[id]=new Chart(byId(id),config);
 }
 function chartMoney(v) {
- var n=Number(v)||0,abs=Math.abs(n),sign=n<0?'-':'';
- if(abs>=1000000)return sign+'R$ '+(abs/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi';
- if(abs>=1000)return sign+'R$ '+(abs/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil';
- return sign+'R$ '+Math.round(abs).toLocaleString('pt-BR');
+ return moneyValue(v);
 }
 function chartCommon(money){
  return {responsive:true,maintainAspectRatio:false,animation:{duration:150},
@@ -440,7 +434,7 @@ function chartCommon(money){
    },
    tooltip:{callbacks:{label:function(ctx){return (ctx.dataset.label||ctx.label||'Valor')+': '+(money?fmtBRL(ctx.raw||0):integer.format(ctx.raw||0));}}}
   },
-  scales:{x:{grid:{display:false},ticks:{font:{size:10},color:'#667b95'}},y:{beginAtZero:true,grid:{color:'#eff2f7'},ticks:{font:{size:10},callback:function(v){return new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1}).format(v);}}}}
+  scales:{x:{grid:{display:false},ticks:{font:{size:10},color:'#667b95'}},y:{beginAtZero:true,grid:{color:'#eff2f7'},ticks:{font:{size:10},callback:function(v){return money?chartMoney(v):integer.format(v);}}}}
  };
 }
 
@@ -562,10 +556,10 @@ function renderCharts(ref,fat,carteira,production){
  var confC={type:'bar',data:{labels:labels,datasets:[{label:'A faturar',data:top.map(function(r){return r[1];}),backgroundColor:'#2471ce',borderRadius:5,barThickness:18}]},options:chartCommon(true)};
  confC.options.indexAxis='y';
  confC.options.plugins.legend.display=false;
- confC.options.layout={padding:{top:8,right:92,bottom:5,left:0}};
+ confC.options.layout={padding:{top:8,right:122,bottom:5,left:0}};
  confC.options.plugins.datalabels={display:true,anchor:'end',align:'right',offset:5,clamp:true,clip:false,formatter:chartMoney,color:'#1c416e',font:{size:10,weight:'800'}};
  confC.options.plugins.tooltip.callbacks.label=function(ctx){return fmtBRL(ctx.parsed.x||0);};
- confC.options.scales.x.ticks.callback=function(v){return new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1}).format(v);};
+ confC.options.scales.x.ticks.callback=function(v){return chartMoney(v);};
  confC.options.scales.y.ticks={font:{size:10},autoSkip:false};
  upsertChart('chartClients',confC,'emptyClients',top.length>0);
  var counts=new Map();
@@ -687,9 +681,9 @@ function render(){
  setValue('k_compras',purchase?purchase.withoutOC:null);
  setValue('k_pontualidade',quality?quality.rate:null,'percent');
  setValue('s_pagar',pagar,'money');setValue('s_pagas',pagas,'money');setValue('s_total_pagar',totalPagar,'money');
- byId('s_pagar_forecast').textContent=!considerForecasts?'Somente títulos efetivos':previstoPagar===null?'Previsões indisponíveis':previstoPagar>0?'Inclui '+compact(previstoPagar)+' em previsões':'Sem previsões no mês';
+ byId('s_pagar_forecast').textContent=!considerForecasts?'Somente títulos efetivos':previstoPagar===null?'Previsões indisponíveis':previstoPagar>0?'Inclui '+moneyValue(previstoPagar)+' em previsões':'Sem previsões no mês';
  setValue('s_receber',receber,'money');setValue('s_recebidas',recebidas,'money');setValue('s_total_receber',totalReceber,'money');
- byId('s_receber_forecast').textContent=!considerForecasts?'Somente títulos efetivos':previstoReceber===null?'Previsões indisponíveis':previstoReceber>0?'Inclui '+compact(previstoReceber)+' em previsões':'Sem previsões no mês';
+ byId('s_receber_forecast').textContent=!considerForecasts?'Somente títulos efetivos':previstoReceber===null?'Previsões indisponíveis':previstoReceber>0?'Inclui '+moneyValue(previstoReceber)+' em previsões':'Sem previsões no mês';
  setValue('s_pagar_atrasado',atrasadoPagar?atrasadoPagar.total:null,'money');
  setValue('s_receber_atrasado',atrasadoReceber?atrasadoReceber.total:null,'money');
  byId('s_pagar_atrasado_info').textContent=atrasadoPagar?
