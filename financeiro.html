@@ -156,7 +156,7 @@ const financeiroAlertMonth=financeiroLink.get('alert')==='saldo_negativo' && /^\
 if(financeiroAlertMonth){
  // Abrir resumo de todas as contas do mês, inclusive já liquidadas, sem carregar os filtros salvos.
  state={...defaults,from:financeiroAlertMonth,to:financeiroAlertMonth,
-  statusP:'all',statusR:'all',nf:'all',prevP:'0',prevR:'0',empresa:null,grupo:'all',plano:'',view:'resumo'};
+  statusP:'all',statusR:'all',nf:'all',prevP:'all',prevR:'all',empresa:null,grupo:'all',plano:'',view:'resumo'};
 }
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const num=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
