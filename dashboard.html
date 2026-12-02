@@ -173,6 +173,20 @@ button{font:inherit}.button{display:flex;gap:6px;align-items:center;border:0;bor
 .finance-group.incoming .finance-tile.is-overdue:before{background:#3aa487}
 @media(max-width:1150px){.finance-row-four{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-row-four .finance-tile.is-total{grid-column:auto}}
 @media(max-width:450px){.finance-row-four{grid-template-columns:1fr}}
+
+/* Alternância global das previsões: compacta, acessível e persistente. */
+.finance-head-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.forecast-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:35px;padding:7px 10px;border-radius:9px;border:1px solid #bed9c9;background:#edf9f1;color:#155b40;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background-color .15s,border-color .15s}
+.forecast-toggle:hover{background:#dff3e8}
+.forecast-toggle:focus-visible{outline:2px solid #0051b5;outline-offset:2px}
+.forecast-toggle b{font-size:10px;letter-spacing:.04em;min-width:26px;text-align:right}
+.forecast-switch{position:relative;width:29px;height:17px;border-radius:999px;background:#17966b;flex:none;transition:background-color .15s}
+.forecast-knob{position:absolute;top:2px;left:14px;width:13px;height:13px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002;transition:left .15s}
+.forecast-toggle:not(.is-on){color:#64748b;border-color:#d4dfe9;background:#f8fafc}
+.forecast-toggle:not(.is-on):hover{background:#eef2f7}
+.forecast-toggle:not(.is-on) .forecast-switch{background:#9daebf}
+.forecast-toggle:not(.is-on) .forecast-knob{left:2px}
+@media(max-width:700px){.finance-summary-head{align-items:flex-start;flex-wrap:wrap}.finance-head-actions{justify-content:flex-start}.forecast-toggle{font-size:11px}}
 </style>
 </head>
 <body>
@@ -202,14 +216,23 @@ button{font:inherit}.button{display:flex;gap:6px;align-items:center;border:0;bor
     <article class="kpi"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Faturamento do mês</span><button type="button" class="help-trigger" data-help="k_fat" aria-label="Explicar Faturamento do mês" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="receipt-text"></i></span></div><strong class="kpi-value" id="k_fat">—</strong><div class="kpi-note">Vendas de produtos, serviços e sucata</div></article>
     <article class="kpi green"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Carteira a faturar</span><button type="button" class="help-trigger" data-help="k_carteira" aria-label="Explicar Carteira a faturar" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="briefcase-business"></i></span></div><strong class="kpi-value" id="k_carteira">—</strong><div class="kpi-note">Pedidos aprovados com saldo em aberto</div></article>
     <article class="kpi gold"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Capital necessário</span><button type="button" class="help-trigger" data-help="k_capital" aria-label="Explicar Capital necessário" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="landmark"></i></span></div><strong class="kpi-value" id="k_capital">—</strong><div class="kpi-note">Materiais e impostos da carteira</div></article>
-    <article class="kpi purple"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Saldo financeiro total</span><button type="button" class="help-trigger" data-help="k_saldo" aria-label="Explicar Saldo financeiro" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="wallet"></i></span></div><strong class="kpi-value" id="k_saldo">—</strong><div class="kpi-note">Créditos − compromissos, inclusive previsões</div></article>
+    <article class="kpi purple"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Saldo financeiro total</span><button type="button" class="help-trigger" data-help="k_saldo" aria-label="Explicar Saldo financeiro" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="wallet"></i></span></div><strong class="kpi-value" id="k_saldo">—</strong><div class="kpi-note" id="k_saldo_note">Créditos − compromissos, inclusive previsões</div></article>
     <article class="kpi"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">OS em produção</span><button type="button" class="help-trigger" data-help="k_os" aria-label="Explicar OS em produção" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="factory"></i></span></div><strong class="kpi-value" id="k_os">—</strong><div class="kpi-note">OS ativas fora do limbo</div></article>
     <article class="kpi red"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">OS atrasadas</span><button type="button" class="help-trigger" data-help="k_atrasadas" aria-label="Explicar OS atrasadas" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="calendar-clock"></i></span></div><strong class="kpi-value" id="k_atrasadas">—</strong><div class="kpi-note">Conforme sinalização da produção</div></article>
     <article class="kpi gold"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Materiais sem OC</span><button type="button" class="help-trigger" data-help="k_compras" aria-label="Explicar Materiais sem OC" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="shopping-cart"></i></span></div><strong class="kpi-value" id="k_compras">—</strong><div class="kpi-note">Materiais solicitados e sem ordem</div></article>
     <article class="kpi green"><div class="kpi-top"><span class="kpi-heading"><span class="kpi-label">Pontualidade</span><button type="button" class="help-trigger" data-help="k_pontualidade" aria-label="Explicar Pontualidade" aria-haspopup="dialog" aria-expanded="false" title="Clique para entender o indicador">?</button></span><span class="icon"><i data-lucide="gauge"></i></span></div><strong class="kpi-value" id="k_pontualidade">—</strong><div class="kpi-note">Qtde faturada no prazo no mês</div></article>
   </section>
   <section class="finance-summary" aria-label="Panorama financeiro">
-    <div class="finance-summary-head"><div><h2>Panorama financeiro</h2><p>Valores por vencimento no mês selecionado, incluindo previsões. Atrasados mostram o acumulado até ontem.</p></div><span id="financePeriod" class="finance-period">—</span></div>
+    <div class="finance-summary-head">
+      <div><h2>Panorama financeiro</h2><p id="financeSummaryCaption">Valores por vencimento no mês selecionado, incluindo previsões. Atrasados acumulados até ontem.</p></div>
+      <div class="finance-head-actions">
+        <button type="button" id="toggleForecasts" class="forecast-toggle is-on" aria-pressed="true" aria-label="Considerar previsões: sim" title="Incluir ou excluir previsões dos indicadores e gráficos financeiros">
+          <span class="forecast-switch" aria-hidden="true"><span class="forecast-knob"></span></span>
+          <span>Considerar previsões</span><b id="forecastToggleState">SIM</b>
+        </button>
+        <span id="financePeriod" class="finance-period">—</span>
+      </div>
+    </div>
     <div class="finance-group outgoing">
       <div class="finance-group-head"><strong>Saídas</strong><span>Compromissos financeiros</span></div>
       <div class="finance-row finance-row-four">
@@ -269,6 +292,6 @@ button{font:inherit}.button{display:flex;gap:6px;align-items:center;border:0;bor
   <div class="help-header"><strong id="helpTitle"></strong><button type="button" class="help-close" id="helpClose" aria-label="Fechar explicação">×</button></div>
   <p id="helpDescription"></p><div id="helpSource" class="help-source"></div>
 </div>
-<script src="dashboard.js?v=9"></script>
+<script src="dashboard.js?v=10"></script>
 </body>
 </html>
