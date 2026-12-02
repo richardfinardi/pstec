@@ -699,7 +699,7 @@ function render(){
  displaySigned('s_saldo_aberto',saldoPendente);displaySigned('s_saldo_realizado',saldoRealizado);displaySigned('s_saldo_geral',saldoGeral);
  var per=byId('financePeriod');if(per)per.textContent=fmtMonth(ref);
  var equation=byId('financeEquation');
- if(equation)equation.textContent=saldoGeral===null?'Consolidado: fonte financeira indisponível':'Saldo consolidado = '+fmtBRL(saldoPendente)+(considerForecasts?' (pendente, com previsões)':' (pendente, sem previsões)')+' + '+fmtBRL(saldoRealizado)+' (realizado)';
+ if(equation)equation.textContent=saldoGeral===null?'Consolidado: fonte financeira indisponível':'Saldo consolidado = '+fmtBRL(saldoPendente)+(considerForecasts?' (pendente, com previsões)':' (pendente, sem previsões)')+(saldoRealizado<0?' − ':' + ')+fmtBRL(Math.abs(saldoRealizado))+' (realizado)';
  setValue('s_naoprocessado',purchase?purchase.notProcessed:null);
  renderCharts(ref,fat,carteira,production);
  renderFinanceComposition(ref);
