@@ -55,6 +55,13 @@
 .company-all{border-bottom:1px solid #e3eaf2}
 #empresaList{max-height:260px;overflow:auto}
 @media(max-width:560px){.company-popup{width:100%;min-width:0;max-width:100%}}
+/* Alinhamento e divisórias das tabelas mensais do financeiro */
+#monthlyTable th,#monthlyTable td,#compareTable th,#compareTable td{vertical-align:middle;font-variant-numeric:tabular-nums}
+#monthlyTable th:not(:first-child),#monthlyTable td:not(:first-child),#compareTable th:not(:first-child),#compareTable td:not(:first-child){text-align:right}
+#monthlyTable th:first-child,#monthlyTable td:first-child,#compareTable th:first-child,#compareTable td:first-child{text-align:left}
+#monthlyTable td:not(:last-child),#compareTable td:not(:last-child){border-right:1px solid var(--line)}
+#monthlyTable th:not(:last-child),#compareTable th:not(:last-child){border-right:1px solid rgba(255,255,255,.16)}
+#monthlyTable tfoot td,#compareTable tfoot td{border-top:1px solid #cdd9e6}
 </style>
 </head>
 <body>
