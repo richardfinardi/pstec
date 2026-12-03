@@ -282,7 +282,7 @@ function capitalModel(ref){
  var rows=data.capital.filter(function(r){
   var situation=field(r,['Status orçamento','Status orcamento','Status OS','status_os']);
   if(norm(situation)!=='APROVADO'||amount(r,['Saldo a entregar','saldo_a_entregar'])<=0)return false;
-  var delivery=field(r,['previsao_ent_pesq','Dt. Negociada','Prev. entrega(original)']);
+  var delivery=field(r,['previsao_ent_pesq']) || field(r,['Dt. Negociada']) || field(r,['Prev. entrega(original)']);
   if(ref&&monthOf(delivery)!==ref)return false;
   return true;
  });
