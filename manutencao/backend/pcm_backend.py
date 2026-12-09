@@ -139,7 +139,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.2"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1391,7 +1391,7 @@ def material_catalog_sql():
         sum(GREATEST(0,LEAST(COALESCE(x.qtde_disponivel,0),COALESCE(x.qtde_total,0)-COALESCE(x.qtde_reservada,0)))) AS disponivel,
         jsonb_agg(jsonb_build_object('codigo',x.cod_deposito,'nome',x.deposito,'total',x.qtde_total,'reservado',x.qtde_reservada,
           'disponivel',GREATEST(0,LEAST(COALESCE(x.qtde_disponivel,0),COALESCE(x.qtde_total,0)-COALESCE(x.qtde_reservada,0)))) ORDER BY x.cod_deposito) AS depositos
-        FROM public.tproduto_deposito x WHERE x.cod_empresa=p.cod_empresa AND x.cod_produto=p.codigo
+        FROM public.tproduto_deposito x WHERE x.cod_empresa=p.cod_empresa AND x.cod_produto=p.codigo AND x.cod_deposito=1
       ) d ON true WHERE """+MAT_BASE
 
 @router.get("/materiais/catalogo")
