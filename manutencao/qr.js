@@ -34,15 +34,18 @@ function qrLabel({kind,record:r}){
  const el=document.createElement('article');el.className='qr-label';
  osEl(el,'b','PSTEC | PCM');osEl(el,'div',kind==='e'?'EQUIPAMENTO':'SETOR','qr-info');osEl(el,'div',r.nome,'qr-name');
  if(kind==='e'){const info=[r.tag?'TAG '+r.tag:'',r.setor].filter(Boolean).join(' · ');if(info)osEl(el,'div',info,'qr-info');}
- const tmp=document.createElement('div');new QRCode(tmp,{text:qrURL(kind,r.id),width:256,height:256,correctLevel:QRCode.CorrectLevel.M,colorDark:'#000',colorLight:'#fff'});
- const src=tmp.querySelector('canvas');if(!src)throw Error('Gerador QR indisponível neste navegador.');
- const cv=document.createElement('canvas');cv.width=cv.height=320;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,320,320);cx.drawImage(src,32,32,256,256);
+ const tmp=document.createElement('div');const qr=new QRCode(tmp,{text:qrURL(kind,r.id),width:256,height:256,correctLevel:QRCode.CorrectLevel.M,colorDark:'#000',colorLight:'#fff'});
+ const matrix=qr._oQRCode;if(!matrix)throw Error('Gerador QR indisponível neste navegador.');
+ const count=matrix.getModuleCount(),quiet=4,unit=16,side=(count+2*quiet)*unit;
+ const cv=document.createElement('canvas');cv.width=cv.height=side;const cx=cv.getContext('2d');
+ cx.fillStyle='#fff';cx.fillRect(0,0,side,side);cx.fillStyle='#000';
+ for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(matrix.isDark(row,col))cx.fillRect((col+quiet)*unit,(row+quiet)*unit,unit,unit);
  const img=document.createElement('img');img.alt='QR '+qrRef(kind,r.id);img.src=cv.toDataURL('image/png');el.append(img);osEl(el,'div',qrRef(kind,r.id).toUpperCase(),'qr-info');return el;
 }
 async function qrPreview(items){
  if(!hasPerm('equip_ver')||!hasPerm('qr_imprimir'))return;
  if(!items.length){equipFeedback('Nenhum cadastro ativo.',true);return;}
- const grid=$('qrPreviewGrid');grid.replaceChildren();$('qrPrintCount').textContent=items.length+' etiqueta(s)';$('qrPrintNow').disabled=true;$('qrPrintDialog').showModal();
+ const grid=$('qrPreviewGrid');grid.replaceChildren();grid.classList.toggle('qr-single',items.length===1);$('qrPrintCount').textContent=items.length+' etiqueta(s)';$('qrPrintNow').disabled=true;$('qrPrintDialog').showModal();
  try{if(typeof QRCode==='undefined')throw Error('Gerador QR indisponível. Atualize a página.');for(const item of items)grid.append(qrLabel(item));await Promise.all([...grid.querySelectorAll('img')].map(i=>i.decode()));$('qrPrintNow').disabled=false;}
  catch(e){$('qrPrintCount').textContent=e.message;}
 }
