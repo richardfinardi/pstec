@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.8.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.8.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -461,13 +461,22 @@ def chamados(user=Depends(authenticated)):
             SELECT c.id,c.solicitante_id,u.nome AS solicitante,c.setor_id,s.nome AS setor,
                    c.equipamento_id,e.nome AS equipamento,c.local_descricao,c.descricao,
                    c.equipamento_parado,c.impacto_producao,c.risco_acidente,
-                   c.status,c.motivo,c.criado_em,v.os_id,o.status AS os_status
+                   c.status,c.motivo,c.criado_em,v.os_id,o.status AS os_status,
+                   CASE WHEN c.status='VINCULADO' AND o.status IS NOT NULL THEN o.status ELSE c.status END AS status_exibicao,
+                   CASE WHEN c.status='VINCULADO' AND o.status='FINALIZADA' THEN COALESCE(o.validado_em,o.fim_real)
+                        WHEN c.status='VINCULADO' AND o.status='CANCELADA' THEN hist.data_evento
+                        ELSE NULL END AS encerrado_em
             FROM pcm.chamado c
             JOIN pcm.usuario u ON u.id=c.solicitante_id
             JOIN pcm.setor s ON s.id=c.setor_id
             LEFT JOIN pcm.equipamento e ON e.id=c.equipamento_id
             LEFT JOIN pcm.os_chamado v ON v.chamado_id=c.id
             LEFT JOIN pcm.ordem_servico o ON o.id=v.os_id
+            LEFT JOIN LATERAL (
+                SELECT h.data_evento FROM pcm.os_historico h
+                WHERE h.os_id=o.id AND h.status_novo='CANCELADA'
+                ORDER BY h.data_evento DESC,h.id DESC LIMIT 1
+            ) hist ON o.status='CANCELADA'
             WHERE %s OR c.solicitante_id=%s
             ORDER BY c.criado_em DESC,c.id DESC
         """,(pode(user,"chamados_todos"),user["id"])).fetchall()
