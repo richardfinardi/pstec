@@ -421,7 +421,7 @@ function osFiltered(){const q=$('osSearch').value.trim().toLowerCase(),s=$('osSe
  return osRows.filter(o=>($('osClosed').checked||!osClosed(o))&&(!s||String(o.setor_id)===s)&&(!p||o.prioridade===p)&&(!r||o.responsaveis.some(u=>String(u.id)===r))&&[o.id,o.titulo,o.equipamento,o.local_descricao,o.descricao,...o.responsaveis.map(u=>u.nome)].some(v=>String(v??'').toLowerCase().includes(q)));
 }
 async function osLoad(){osMsg('Carregando...');try{osRows=await request('/os');osFilterChoices();osRender();osMsg(osFiltered().length+' OS');return osRows;}catch(e){osError(e);throw e;}}
-function osSetTab(tab){osTab=tab;const kan=tab==='kanban';$('osKanbanTab').setAttribute('aria-selected',String(kan));$('osCalendarTab').setAttribute('aria-selected',String(!kan));$('osBoard').hidden=!kan;$('osCalendar').hidden=kan;osRender();}
+function osSetTab(tab){osTab=tab;const kan=tab==='kanban';$('osClosed').checked=kan;$('osKanbanTab').setAttribute('aria-selected',String(kan));$('osCalendarTab').setAttribute('aria-selected',String(!kan));$('osBoard').hidden=!kan;$('osCalendar').hidden=kan;osRender();}
 function osRender(){if(osTab==='kanban')osRenderBoard();else osRenderCalendar();}
 function osEl(parent,tag,txt,cls=''){const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
 function osCard(body,o){
