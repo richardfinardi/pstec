@@ -71,7 +71,7 @@ def gestor(user=Depends(authenticated)):
     return user
 
 
-PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_lideres","Ordens de serviço","Alterar líderes responsáveis",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]]]
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]]]
 PERMISSAO_IDS={p[0] for p in PERMISSOES}
 PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
 
@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.7.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.7.2"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -585,7 +585,6 @@ class OSBody(BaseModel):
     prioridade:PrioridadeOS="MEDIA"
     previsto_inicio:datetime|None=None
     previsto_fim:datetime|None=None
-    lideres:list[int]=Field(max_length=100)
     tecnicos:list[int]=Field(max_length=100)
 
 class OSNova(OSBody):
@@ -624,10 +623,10 @@ def planejador_pcm(user=Depends(equipe_pcm)):
 def os_acesso(db,os_id,user,lock=False):
     row=db.execute("""
         SELECT o.* FROM pcm.ordem_servico o
-        WHERE o.id=%s AND (%s OR EXISTS(
-            SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s AND r.papel=%s
-        ))
-    """+(" FOR UPDATE OF o" if lock else ""),(os_id,pode(user,"os_todas"),user["id"],user["perfil"])).fetchone()
+        WHERE o.id=%s AND (%s OR (%s='LIDER' AND o.criado_por=%s) OR (%s='TECNICO' AND EXISTS(
+            SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s AND r.papel='TECNICO'
+        )))
+    """+(" FOR UPDATE OF o" if lock else ""),(os_id,pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchone()
     if not row:
         raise HTTPException(404,"OS nao encontrada")
     return row
@@ -654,7 +653,7 @@ def os_dados(db,body):
     if body.equipamento_id is not None and not db.execute("SELECT 1 FROM pcm.equipamento WHERE id=%s AND ativo",(body.equipamento_id,)).fetchone():
         raise HTTPException(422,"Selecione um equipamento ativo")
     ids=[]
-    for papel,grupo in (("LIDER",body.lideres),("TECNICO",body.tecnicos)):
+    for papel,grupo in (("TECNICO",body.tecnicos),):
         grupo=sorted(set(grupo))
         if grupo:
             encontrados=db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil=%s",(grupo,papel)).fetchall()
@@ -665,9 +664,9 @@ def os_dados(db,body):
             (body.especialidade or "").strip() or None,body.prioridade,body.previsto_inicio,body.previsto_fim),ids
 
 def os_salvar_responsaveis(db,os_id,ids):
-    db.execute("DELETE FROM pcm.os_responsavel WHERE os_id=%s",(os_id,))
+    db.execute("DELETE FROM pcm.os_responsavel WHERE os_id=%s AND papel='TECNICO'",(os_id,))
     with db.cursor() as cur:
-        cur.executemany("INSERT INTO pcm.os_responsavel(os_id,usuario_id,papel) VALUES (%s,%s,%s)",[(os_id,i,papel) for i,papel in ids])
+        cur.executemany("INSERT INTO pcm.os_responsavel(os_id,usuario_id,papel) VALUES (%s,%s,%s) ON CONFLICT(os_id,usuario_id) DO UPDATE SET papel=excluded.papel",[(os_id,i,papel) for i,papel in ids])
 
 def os_vincular(db,chamado_id,os_id,user):
     c=db.execute("SELECT * FROM pcm.chamado WHERE id=%s FOR UPDATE",(chamado_id,)).fetchone()
@@ -695,10 +694,10 @@ def os_vincular(db,chamado_id,os_id,user):
 @router.get("/os/responsaveis")
 def os_responsaveis(user=Depends(authenticated)):
     exigir(user,"os_ver")
-    if not any(pode(user,p) for p in ("os_criar","os_editar","os_lideres","os_tecnicos")):
+    if not any(pode(user,p) for p in ("os_criar","os_editar","os_tecnicos")):
         raise HTTPException(403,"Funcionalidade nao habilitada")
     with connect() as db:
-        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil IN ('LIDER','TECNICO') ORDER BY nome").fetchall()
+        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil='TECNICO' ORDER BY nome").fetchall()
 
 @router.get("/os")
 def listar_os(response:Response,user=Depends(authenticated)):
@@ -715,7 +714,7 @@ def listar_os(response:Response,user=Depends(authenticated)):
             LEFT JOIN pcm.equipamento e ON e.id=o.equipamento_id
             LEFT JOIN LATERAL (
                 SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome,'papel',x.papel,'ativo',u.ativo,'perfil',u.perfil) ORDER BY u.nome) AS responsaveis
-                FROM pcm.os_responsavel x JOIN pcm.usuario u ON u.id=x.usuario_id WHERE x.os_id=o.id
+                FROM pcm.os_responsavel x JOIN pcm.usuario u ON u.id=x.usuario_id WHERE x.os_id=o.id AND x.papel='TECNICO'
             ) r ON true
             LEFT JOIN LATERAL (
                 SELECT jsonb_agg(x.chamado_id ORDER BY x.chamado_id) AS chamados FROM pcm.os_chamado x WHERE x.os_id=o.id
@@ -724,10 +723,10 @@ def listar_os(response:Response,user=Depends(authenticated)):
                 SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL AND resultado IS NOT NULL AND resultado<>'NAO_EXECUTADA') AS respondidos
                 FROM pcm.os_checklist_item WHERE os_id=o.id
             ) k ON true
-            WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel=%s)
+            WHERE %s OR (%s='LIDER' AND o.criado_por=%s) OR (%s='TECNICO' AND EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel='TECNICO'))
             ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
                      o.previsto_fim NULLS LAST,o.id DESC
-        """,(pode(user,"os_todas"),user["id"],user["perfil"])).fetchall()
+        """,(pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
 
 @router.post("/os",status_code=201)
 def criar_os(body:OSNova,user=Depends(authenticated)):
@@ -736,14 +735,10 @@ def criar_os(body:OSNova,user=Depends(authenticated)):
         if body.chamado_id is not None:
             exigir(user,"chamados_ver")
             verifica_acesso_chamado(db,body.chamado_id,user)
-        if not pode(user,"os_todas") and user["perfil"]=="LIDER" and user["id"] not in body.lideres:
-            raise HTTPException(422,"Inclua seu usuario como lider da nova OS")
         if not pode(user,"os_todas") and user["perfil"]=="TECNICO" and user["id"] not in body.tecnicos:
             raise HTTPException(422,"Inclua seu usuario como tecnico da nova OS")
         if user["perfil"]=="SOLICITANTE":
             raise HTTPException(403,"Solicitante nao pode assumir OS")
-        if not pode(user,"os_lideres") and set(body.lideres)-({user["id"]} if user["perfil"]=="LIDER" else set()):
-            raise HTTPException(403,"Sem permissao para atribuir lideres")
         if not pode(user,"os_tecnicos") and set(body.tecnicos)-({user["id"]} if user["perfil"]=="TECNICO" else set()):
             raise HTTPException(403,"Sem permissao para atribuir tecnicos")
         if (body.previsto_inicio or body.previsto_fim) and not pode(user,"os_programar"):
@@ -769,7 +764,7 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
             raise HTTPException(409,"Retorne a OS para execucao antes de editar")
         dados,ids=os_dados(db,body)
         anteriores=os_atribuicoes(db,os_id)
-        for papel,key in (("LIDER","os_lideres"),("TECNICO","os_tecnicos")):
+        for papel,key in (("TECNICO","os_tecnicos"),):
             if {i for i,p in ids if p==papel}!={i for i,p in anteriores if p==papel} and not pode(user,key):
                 raise HTTPException(403,"Sem permissao para alterar "+papel)
         if (body.previsto_inicio!=old["previsto_inicio"] or body.previsto_fim!=old["previsto_fim"]) and not pode(user,"os_programar"):
@@ -784,7 +779,7 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
         """,(*dados,user["id"],os_id))
         os_salvar_responsaveis(db,os_id,ids)
         novo=db.execute("SELECT * FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
-        os_auditar_edicao(db,os_id,user,old,novo,anteriores,ids,"EDICAO")
+        os_auditar_edicao(db,os_id,user,old,novo,anteriores,os_atribuicoes(db,os_id),"EDICAO")
     return {"id":os_id}
 
 @router.patch("/os/{os_id}/status")
