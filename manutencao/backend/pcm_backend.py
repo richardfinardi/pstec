@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.7.2"}
+        return {"status":"ok","modulo":"PCM","versao":"0.7.3"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -916,7 +916,24 @@ def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(aut
         """,(body.resultado,obs,body.resultado,user["id"],body.resultado,os_id,item_id)).fetchone()
         if not row:
             raise HTTPException(404,"Atividade nao encontrada")
-        return row
+        # O lock da OS serializa respostas e a transicao automatica na mesma transacao.
+        checklist=db.execute("""
+            SELECT count(*) AS total,
+                   count(*) FILTER(WHERE respondido_em IS NOT NULL
+                       AND resultado IN ('EXECUTADA','NAO_APLICAVEL')) AS concluidos
+            FROM pcm.os_checklist_item WHERE os_id=%s
+        """,(os_id,)).fetchone()
+        if body.resultado in ("EXECUTADA","NAO_APLICAVEL") and checklist["total"]>0 and checklist["total"]==checklist["concluidos"]:
+            conclusao="Checklist concluido integralmente. Encaminhado automaticamente para validacao."
+            db.execute("""
+                UPDATE pcm.ordem_servico
+                SET status='AGUARDANDO_VALIDACAO',atualizado_por=%s,fim_real=now(),
+                    conclusao_tecnica=COALESCE(NULLIF(trim(conclusao_tecnica),''),%s)
+                WHERE id=%s
+            """,(user["id"],conclusao,os_id))
+            os_evento(db,os_id,user,"STATUS",conclusao)
+            return {**row,"status":"AGUARDANDO_VALIDACAO","validacao_automatica":True}
+        return {**row,"status":old["status"],"validacao_automatica":False}
 
 
 # Historico de OS: dados internos e compartilhamento explicito.
