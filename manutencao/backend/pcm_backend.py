@@ -76,7 +76,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.4.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.4.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -394,7 +394,7 @@ def chamados(user=Depends(authenticated)):
             LEFT JOIN pcm.ordem_servico o ON o.id=v.os_id
             WHERE %s OR c.solicitante_id=%s
             ORDER BY c.criado_em DESC,c.id DESC
-        """,(user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchall()
+        """,(user["perfil"] in ("GESTOR","LIDER","TECNICO"),user["id"])).fetchall()
 
 @router.post("/chamados",status_code=201)
 def novo_chamado(body:ChamadoNovo,user=Depends(authenticated)):
@@ -440,6 +440,41 @@ def acao_chamado(chamado_id:int,body:ChamadoAcao,user=Depends(authenticated)):
             raise HTTPException(409,"Transicao de status nao permitida")
         return db.execute("UPDATE pcm.chamado SET status=%s,motivo=%s WHERE id=%s RETURNING id,status,motivo",
                           (body.status,motivo,chamado_id)).fetchone()
+
+
+# Observacoes: autor e data definidos pelo servidor, sem edicao ou exclusao pela API.
+class ChamadoObservacao(BaseModel):
+    observacao: str = Field(min_length=1,max_length=10000)
+
+def verifica_acesso_chamado(db,chamado_id,user):
+    row=db.execute("SELECT id FROM pcm.chamado WHERE id=%s AND (solicitante_id=%s OR %s)",
+                   (chamado_id,user["id"],user["perfil"] in ("GESTOR","LIDER","TECNICO"))).fetchone()
+    if not row:
+        raise HTTPException(404,"Chamado nao encontrado")
+
+@router.get("/chamados/{chamado_id}/observacoes")
+def observacoes_chamado(chamado_id:int,response:Response,user=Depends(authenticated)):
+    response.headers["Cache-Control"]="no-store"
+    with connect() as db:
+        verifica_acesso_chamado(db,chamado_id,user)
+        return db.execute("""
+            SELECT id,usuario_id,usuario_nome,observacao,criado_em
+            FROM pcm.chamado_observacao
+            WHERE chamado_id=%s ORDER BY criado_em DESC,id DESC
+        """,(chamado_id,)).fetchall()
+
+@router.post("/chamados/{chamado_id}/observacoes",status_code=201)
+def nova_observacao_chamado(chamado_id:int,body:ChamadoObservacao,user=Depends(authenticated)):
+    obs=body.observacao.strip()
+    if not obs:
+        raise HTTPException(422,"Informe uma observacao")
+    with connect() as db:
+        verifica_acesso_chamado(db,chamado_id,user)
+        return db.execute("""
+            INSERT INTO pcm.chamado_observacao(chamado_id,usuario_id,usuario_nome,observacao)
+            VALUES (%s,%s,%s,%s)
+            RETURNING id,usuario_id,usuario_nome,observacao,criado_em
+        """,(chamado_id,user["id"],user["nome"],obs)).fetchone()
 
 def setup():
     if CONFIG.exists():
