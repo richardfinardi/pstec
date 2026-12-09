@@ -67,8 +67,8 @@ async function planHistory(p,container,button){
 }
 function planPreventivaRender(){
  const target=$('prevRows');target.replaceChildren();const q=$('planningSearch').value.trim().toLowerCase();const rows=planningPlans.filter(p=>[p.nome,p.setor,p.equipamento,p.modelo].some(v=>String(v??'').toLowerCase().includes(q)));
- const totals=rows.reduce((a,p)=>({total:a.total+Number(p.total),done:a.done+Number(p.finalizadas),late:a.late+Number(p.vencidas),on:a.on+Number(p.no_prazo),cancel:a.cancel+Number(p.canceladas)}),{total:0,done:0,late:0,on:0,cancel:0});
- $('prevSummary').textContent='OS geradas: '+totals.total+' · Finalizadas: '+totals.done+' · Vencidas: '+totals.late+' · Canceladas: '+totals.cancel+' · Finalizadas no prazo: '+(totals.done?Math.round(100*totals.on/totals.done)+'%':'—');
+ const totals=rows.reduce((a,p)=>({total:a.total+Number(p.total),done:a.done+Number(p.finalizadas),late:a.late+Number(p.vencidas),on:a.on+Number(p.no_prazo),cancel:a.cancel+Number(p.canceladas),due:a.due+Number(p.devidas),met:a.met+Number(p.cumpridas)}),{total:0,done:0,late:0,on:0,cancel:0,due:0,met:0});
+ $('prevSummary').textContent='OS geradas: '+totals.total+' · Finalizadas: '+totals.done+' · Vencidas: '+totals.late+' · Canceladas: '+totals.cancel+' · Cumprimento no prazo (das já devidas): '+(totals.due?Math.round(100*totals.met/totals.due)+'%':'—');
  for(const p of rows){
   const card=osEl(target,'article',null,'ch-card plan-card');const head=osEl(card,'div',null,'toolbar');osEl(head,'strong','#'+p.id+' · '+p.nome);osEl(head,'span',p.ativo?'Ativo':'Pausado','badge');
   osEl(card,'div',[p.setor,p.equipamento].filter(Boolean).join(' · '),'ch-meta');osEl(card,'div','A cada '+p.intervalo+' '+p.unidade.toLowerCase()+' · '+p.duracao_min+' min · Antecedência '+p.antecedencia+' dias','ch-meta');
