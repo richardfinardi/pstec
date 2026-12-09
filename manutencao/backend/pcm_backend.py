@@ -12,6 +12,8 @@ from psycopg.rows import dict_row
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
+from typing import Literal
+from psycopg.errors import UniqueViolation
 
 BASE = Path(__file__).resolve().parent
 CONFIG = BASE / "pcm_config.local.json"
@@ -74,7 +76,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.1.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.2.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -126,6 +128,80 @@ def logout(creds: HTTPAuthorizationCredentials=Depends(bearer)):
         with connect() as db:
             db.execute("DELETE FROM pcm.sessao WHERE token_hash=%s",(token_hash(creds.credentials),))
     return {"ok":True}
+
+
+# Gestao independente de usuarios.
+Perfil = Literal["SOLICITANTE","TECNICO","LIDER","GESTOR"]
+
+class UsuarioNovo(BaseModel):
+    nome: str = Field(min_length=1,max_length=150)
+    login: str = Field(min_length=1,max_length=100)
+    senha: str = Field(min_length=MIN_PASSWORD_LENGTH,max_length=256)
+    perfil: Perfil
+
+class UsuarioEdicao(BaseModel):
+    nome: str = Field(min_length=1,max_length=150)
+    login: str = Field(min_length=1,max_length=100)
+    perfil: Perfil
+    ativo: bool
+    senha: str | None = Field(default=None,min_length=MIN_PASSWORD_LENGTH,max_length=256)
+
+def normaliza_usuario(body):
+    nome=body.nome.strip()
+    login_name=body.login.strip().lower()
+    if not nome or not login_name or any(c.isspace() for c in login_name):
+        raise HTTPException(422,"Informe nome e login valido, sem espacos")
+    return nome,login_name
+
+@router.get("/usuarios")
+def usuarios(response: Response, user=Depends(gestor)):
+    response.headers["Cache-Control"]="no-store"
+    with connect() as db:
+        return db.execute("SELECT id,nome,login,perfil,ativo,criado_em FROM pcm.usuario ORDER BY nome,id").fetchall()
+
+@router.post("/usuarios",status_code=201)
+def cria_usuario(body: UsuarioNovo,user=Depends(gestor)):
+    nome,login_name=normaliza_usuario(body)
+    try:
+        with connect() as db:
+            return db.execute("""
+                INSERT INTO pcm.usuario(nome,login,senha_hash,perfil)
+                VALUES (%s,%s,%s,%s)
+                RETURNING id,nome,login,perfil,ativo,criado_em
+            """,(nome,login_name,hash_password(body.senha),body.perfil)).fetchone()
+    except UniqueViolation:
+        raise HTTPException(409,"Login ja cadastrado")
+
+@router.put("/usuarios/{usuario_id}")
+def edita_usuario(usuario_id: int,body: UsuarioEdicao,user=Depends(gestor)):
+    nome,login_name=normaliza_usuario(body)
+    try:
+        with connect() as db:
+            db.execute("LOCK TABLE pcm.usuario IN SHARE ROW EXCLUSIVE MODE")
+            actor=db.execute("SELECT perfil,ativo FROM pcm.usuario WHERE id=%s",(user["id"],)).fetchone()
+            if not actor or not actor["ativo"] or actor["perfil"]!="GESTOR":
+                raise HTTPException(403,"Acesso exclusivo do gestor")
+            atual=db.execute("SELECT id,login,perfil,ativo FROM pcm.usuario WHERE id=%s FOR UPDATE",(usuario_id,)).fetchone()
+            if not atual:
+                raise HTTPException(404,"Usuario nao encontrado")
+            if usuario_id==user["id"] and (not body.ativo or body.perfil!="GESTOR"):
+                raise HTTPException(409,"Nao e permitido desativar ou remover seu proprio perfil de gestor")
+            if atual["ativo"] and atual["perfil"]=="GESTOR" and (not body.ativo or body.perfil!="GESTOR"):
+                if not db.execute("SELECT 1 FROM pcm.usuario WHERE ativo AND perfil='GESTOR' AND id<>%s LIMIT 1",(usuario_id,)).fetchone():
+                    raise HTTPException(409,"Mantenha pelo menos um gestor ativo")
+            nova_senha=hash_password(body.senha) if body.senha is not None else None
+            result=db.execute("""
+                UPDATE pcm.usuario SET nome=%s,login=%s,perfil=%s,ativo=%s,
+                    senha_hash=COALESCE(%s,senha_hash)
+                WHERE id=%s RETURNING id,nome,login,perfil,ativo,criado_em
+            """,(nome,login_name,body.perfil,body.ativo,nova_senha,usuario_id)).fetchone()
+            if nova_senha or atual["login"]!=login_name or atual["perfil"]!=body.perfil or not body.ativo:
+                db.execute("DELETE FROM pcm.sessao WHERE usuario_id=%s",(usuario_id,))
+            if nova_senha:
+                db.execute("DELETE FROM pcm.login_tentativa WHERE chave IN (%s,%s)",(token_hash(atual["login"].strip().lower()),token_hash(login_name)))
+            return result
+    except UniqueViolation:
+        raise HTTPException(409,"Login ja cadastrado")
 
 def setup():
     if CONFIG.exists():
