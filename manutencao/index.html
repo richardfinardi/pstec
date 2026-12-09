@@ -13,6 +13,8 @@
 .brand-pair{display:flex;align-items:center;gap:14px;background:white;border-radius:10px;padding:9px 14px;flex-shrink:0}.brand-pair img{padding:0;background:transparent;border-radius:0;object-fit:contain;max-height:none;display:block}.brand-pair .brand-rf{width:185px;height:auto}.brand-pair .brand-pstec{width:125px;height:63px}.brand-divider{width:1px;height:38px;background:#dbe3ee}.header-title{min-width:0}header{z-index:20;gap:20px} @media(max-width:700px){header{flex-wrap:wrap;gap:10px;padding:10px 12px}.brand-pair{gap:8px;padding:5px 9px}.brand-pair .brand-rf{width:132px}.brand-pair .brand-pstec{width:90px;height:46px}.brand-divider{height:26px}.header-title{flex:1}.bar{margin-left:auto}} @media(max-width:420px){.header-title{flex-basis:calc(100% - 85px);order:2}.bar{order:3}.brand-pair{order:1}} 
 textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:12px;font:inherit;color:var(--text);background:var(--panel)}.check-row{display:flex;flex-wrap:wrap;gap:12px 22px}.check-row label{display:flex;align-items:center;gap:6px}.check-row input{width:auto}.ch-card{border:1px solid var(--border);border-left:4px solid #64748b;border-radius:8px;padding:14px;margin:10px 0;overflow-wrap:anywhere}.ch-card[data-status="ABERTO"]{border-left-color:#2563eb}.ch-card[data-status="EM_ANALISE"]{border-left-color:#d97706}.ch-card[data-status="VINCULADO"]{border-left-color:#16a34a}.ch-card[data-status="REJEITADO"],.ch-card[data-status="CANCELADO"]{border-left-color:#b91c1c}.ch-meta{font-size:13px;color:var(--muted);margin:5px 0}.ch-desc{white-space:pre-wrap;margin:10px 0}.ch-alert{color:#b91c1c;font-weight:650;font-size:13px}.ch-card .actions{margin-top:8px}.ch-card button{padding:6px 11px;font-size:13px}.ch-card .badge{background:#e5edf8;color:var(--blue)}
 .ch-history{border:1px solid var(--border);background:#f6f8fb;border-radius:10px;margin-top:14px;padding:14px}.ch-history h3{font-size:14px;margin:0}.ch-history .note{background:#fff;border:1px solid #cbd9e8;border-left:3px solid #2563eb;border-radius:8px;padding:10px 12px;margin:8px 0}.note-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}.ch-history textarea{min-height:80px}.ch-history .note-save{background:#008661;color:#fff}.ch-history .note-meta{font-size:12px;font-weight:650;color:var(--muted)}.ch-history .history-error{color:#b91c1c;font-size:13px}.history-open{margin-top:10px}
+
+.cad-tabs{display:flex;gap:5px;border-bottom:1px solid var(--border);margin-top:18px}.cad-tabs button{border-radius:8px 8px 0 0;background:transparent;color:var(--muted);border-bottom:3px solid transparent;padding:11px 18px}.cad-tabs button[aria-selected="true"]{color:var(--blue);border-bottom-color:var(--blue);background:#edf3fc}.cad-tabs span:not(:empty){margin-left:5px;font-size:12px}.cad-toolbar{margin:8px 0 14px}.cad-actions{display:flex;gap:8px;flex-wrap:wrap}.cad-count{font-size:13px;color:var(--muted);white-space:nowrap}.cad-form{padding:16px;border:1px solid var(--border);border-radius:10px;background:#f6f8fb;margin:0 0 18px}.cad-form h2{font-size:18px;margin:0}.cad-form label{margin-top:10px}.cad-filters{margin:0 0 10px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.cad-filters label{margin-top:4px}#equipView .table-wrap{max-height:65vh;overflow:auto;border:1px solid var(--border);border-radius:9px;margin-top:10px}#equipView thead th{position:sticky;top:0;background:#f1f5f9;z-index:2}#equipView tbody tr:hover{background:#f6f8fb}#equipView td{padding:8px 10px}#equipView .feedback:empty{display:none}#equipView .feedback{margin:8px 0;min-height:0}.cad-active,.cad-inactive{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600}.cad-active{background:#e5f4e7;color:#166534}.cad-inactive{background:#f1f5f9;color:#64748b}@media(max-width:600px){.cad-tabs button{padding:9px 12px}.cad-toolbar{align-items:flex-start}.cad-filters{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}#equipView .table-wrap{max-height:60vh}}
 </style>
 </head>
 <body>
@@ -39,10 +41,10 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 </section>
 <section class="box" id="equipView" hidden>
 <div class="toolbar"><div><div class="eyebrow">Cadastros</div><h1>Equipamentos e setores</h1></div><button type="button" id="equipBack" class="secondary">Voltar</button></div>
-<div class="actions"><button type="button" id="equipNew">Novo equipamento</button><button type="button" id="equipSync" class="secondary">Sincronizar máquinas CPS</button><button type="button" id="sectorToggle" class="secondary">Gerenciar setores</button></div>
+<div class="cad-tabs" role="tablist" aria-label="Cadastros"><button type="button" id="equipTab" role="tab" aria-selected="true" aria-controls="equipPanel">Equipamentos <span id="equipTabCount"></span></button><button type="button" id="sectorToggle" role="tab" aria-selected="false" aria-controls="sectorPanel">Setores <span id="sectorTabCount"></span></button></div>
 <div id="equipMsg" class="feedback" role="status"></div>
-<div id="sectorPanel" hidden><h2>Setores</h2><form id="sectorForm" class="form-grid"><div><label for="sectorName">Nome do setor</label><input required id="sectorName" maxlength="150"></div><div><label><input type="checkbox" id="sectorActive" class="active-check" checked>Ativo</label><div class="actions"><button type="submit" id="sectorSave">Salvar setor</button><button type="button" class="secondary" id="sectorCancel">Novo / limpar</button></div></div></form><div class="table-wrap"><table><thead><tr><th>Setor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="sectorRows"></tbody></table></div></div>
-<form id="equipForm" hidden><h2 id="equipFormTitle">Novo equipamento</h2><div class="form-grid">
+<div id="equipPanel" role="tabpanel" aria-labelledby="equipTab"><div class="toolbar cad-toolbar"><div class="cad-actions"><button type="button" id="equipNew">Novo equipamento</button><button type="button" id="equipSync" class="secondary">Sincronizar máquinas CPS</button></div><span id="equipCount" class="cad-count"></span></div>
+<form id="equipForm" class="cad-form" hidden><h2 id="equipFormTitle">Novo equipamento</h2><div class="form-grid">
 <div><label for="equipNome">Nome</label><input id="equipNome" maxlength="200" required></div>
 <div><label for="equipTag">TAG</label><input id="equipTag" maxlength="100"></div>
 <div><label for="equipSetor">Setor</label><select id="equipSetor"></select></div>
@@ -51,9 +53,12 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <div><label for="equipModelo">Modelo</label><input id="equipModelo" maxlength="150"></div>
 <div><label for="equipSerie">Número de série</label><input id="equipSerie" maxlength="150"></div>
 <div><label for="equipCrit">Criticidade</label><select id="equipCrit"><option value="">Não definida</option><option>BAIXA</option><option>MEDIA</option><option>ALTA</option><option>CRITICA</option></select></div>
-</div><label><input id="equipActive" type="checkbox" class="active-check" checked>Ativo</label><p id="equipOriginNote"></p><div class="actions"><button type="submit" id="equipSave">Salvar</button><button type="button" class="secondary" id="equipCancel">Cancelar</button></div></form>
-<div class="form-grid"><div><label for="equipSearch">Pesquisar equipamento</label><input id="equipSearch" placeholder="Nome, TAG, setor ou código"></div><div><label for="equipSource">Origem</label><select id="equipSource"><option value="">Todas</option><option>CPS</option><option>PCM</option></select></div><div><label for="equipStatus">Situação</label><select id="equipStatus"><option value="active">Ativos</option><option value="all">Todos</option><option value="inactive">Inativos</option></select></div></div>
+</div><label><input id="equipActive" type="checkbox" class="active-check" checked>Ativo</label><div class="actions"><button type="submit" id="equipSave">Salvar</button><button type="button" class="secondary" id="equipCancel">Cancelar</button></div></form>
+<div class="form-grid cad-filters"><div><label for="equipSearch">Pesquisar equipamento</label><input id="equipSearch" placeholder="Nome, TAG, setor ou código"></div><div><label for="equipSource">Origem</label><select id="equipSource"><option value="">Todas</option><option>CPS</option><option>PCM</option></select></div><div><label for="equipSectorFilter">Setor</label><select id="equipSectorFilter"><option value="">Todos</option><option value="none">Sem setor</option></select></div><div><label for="equipStatus">Situação</label><select id="equipStatus"><option value="active">Ativos</option><option value="all">Todos</option><option value="inactive">Inativos</option></select></div></div>
 <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Origem</th><th>Código CPS</th><th>TAG</th><th>Setor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="equipRows"></tbody></table></div>
+</div>
+<div id="sectorPanel" role="tabpanel" aria-labelledby="sectorToggle" hidden><div class="toolbar cad-toolbar"><button id="sectorNew" type="button">Novo setor</button><span id="sectorCount" class="cad-count"></span></div><form id="sectorForm" class="cad-form" hidden><h2 id="sectorFormTitle">Novo setor</h2><div class="form-grid"><div><label for="sectorName">Nome do setor</label><input required id="sectorName" maxlength="150"></div><div><label><input type="checkbox" id="sectorActive" class="active-check" checked>Ativo</label><div class="actions"><button type="submit" id="sectorSave">Salvar setor</button><button type="button" class="secondary" id="sectorCancel">Cancelar</button></div></div></div></form><div class="form-grid cad-filters"><div><label for="sectorSearch">Pesquisar setor</label><input id="sectorSearch" placeholder="Nome do setor"></div><div><label for="sectorStatus">Situação</label><select id="sectorStatus"><option value="active">Ativos</option><option value="all">Todos</option><option value="inactive">Inativos</option></select></div></div><div class="table-wrap"><table><thead><tr><th>Setor</th><th>Equipamentos ativos</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="sectorRows"></tbody></table></div></div>
+
 </section><section id="chamadosView" class="box" hidden>
 <div class="toolbar"><div><div class="eyebrow">Manutenção</div><h1>Chamados</h1></div><button id="chBack" type="button" class="secondary">Voltar</button></div>
 <div class="actions"><button id="chNew" type="button">Novo chamado</button><button id="chReload" type="button" class="secondary">Atualizar</button></div>
@@ -160,25 +165,52 @@ $('userForm').addEventListener('submit',async e=>{
 });
 
 
-let equipRows=[],sectorRows=[],equipId=null,sectorId=null;
+
+let equipRows=[],sectorRows=[],equipId=null,sectorId=null,cadTab='equip';
 const equipFields={nome:'equipNome',tag:'equipTag',localizacao:'equipLocal',fabricante:'equipFabricante',modelo:'equipModelo',numero_serie:'equipSerie',criticidade:'equipCrit'};
 function equipFeedback(t,bad=false){$('equipMsg').textContent=t;$('equipMsg').style.color=bad?'#b91c1c':'';}
 function equipError(e){if(e.status===401)showLogin(e.message);else equipFeedback(e.message,true);}
 function editTableRow(target,values,onClick){
  const tr=document.createElement('tr');
- for(const value of values){const td=document.createElement('td');td.textContent=value??'';tr.append(td);}
+ for(const value of values){const td=document.createElement('td');td.textContent=value??'';if(value==='Ativo'||value==='Inativo'){const badge=document.createElement('span');badge.className=value==='Ativo'?'cad-active':'cad-inactive';badge.textContent=value;td.replaceChildren(badge);}tr.append(td);}
  const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Editar';button.onclick=onClick;td.append(button);tr.append(td);target.append(tr);
 }
+function cadSetTab(tab){
+ cadTab=tab;const eq=tab==='equip';
+ $('equipPanel').hidden=!eq;$('sectorPanel').hidden=eq;
+ $('equipTab').setAttribute('aria-selected',String(eq));$('sectorToggle').setAttribute('aria-selected',String(!eq));
+ $('equipForm').hidden=true;$('sectorForm').hidden=true;
+ equipFeedback('');
+}
+function cadCounts(){
+ $('equipTabCount').textContent=equipRows.filter(e=>e.ativo).length;
+ $('sectorTabCount').textContent=sectorRows.filter(s=>s.ativo).length;
+ const sel=$('equipSectorFilter'),old=sel.value;sel.replaceChildren(new Option('Todos',''),new Option('Sem setor','none'));
+ for(const s of sectorRows)sel.append(new Option(s.nome+(s.ativo?'':' (inativo)'),String(s.id)));
+ if([...sel.options].some(o=>o.value===old))sel.value=old;
+}
+function cadMatchStatus(active,status){return status==='all'||active===(status==='active');}
 function renderEquip(){
- const query=$('equipSearch').value.trim().toLowerCase(),source=$('equipSource').value,status=$('equipStatus').value;
+ const query=$('equipSearch').value.trim().toLowerCase(),source=$('equipSource').value,status=$('equipStatus').value,sector=$('equipSectorFilter').value;
  const target=$('equipRows');target.replaceChildren();
- const rows=equipRows.filter(e=>(!source||e.origem===source)&&(status==='all'||e.ativo===(status==='active'))&&[e.nome,e.tag,e.setor,e.cps_codigo].some(v=>String(v??'').toLowerCase().includes(query)));
+ const rows=equipRows.filter(e=>(!source||e.origem===source)&&cadMatchStatus(e.ativo,status)&&(!sector||(sector==='none'?e.setor_id==null:String(e.setor_id)===sector))&&[e.nome,e.tag,e.setor,e.cps_codigo].some(v=>String(v??'').toLowerCase().includes(query)));
  for(const e of rows)editTableRow(target,[e.nome,e.origem,e.cps_codigo,e.tag,e.setor,e.ativo?'Ativo':'Inativo'],()=>editEquip(e));
- equipFeedback(rows.length+' equipamento(s)');
+ $('equipCount').textContent=rows.length+' equipamento(s)';
+ if(!rows.length){const tr=target.insertRow();const td=tr.insertCell();td.colSpan=7;td.textContent='Nenhum equipamento encontrado.';}
 }
 function renderSectors(){
+ const q=$('sectorSearch').value.trim().toLowerCase(),status=$('sectorStatus').value;
  const target=$('sectorRows');target.replaceChildren();
- for(const s of sectorRows)editTableRow(target,[s.nome,s.ativo?'Ativo':'Inativo'],()=>{$('sectorName').value=s.nome;$('sectorActive').checked=s.ativo;sectorId=s.id;});
+ const rows=sectorRows.filter(s=>cadMatchStatus(s.ativo,status)&&s.nome.toLowerCase().includes(q));
+ const counts=new Map();for(const e of equipRows)if(e.ativo&&e.setor_id!=null)counts.set(e.setor_id,(counts.get(e.setor_id)||0)+1);
+ for(const s of rows)editTableRow(target,[s.nome,counts.get(s.id)||0,s.ativo?'Ativo':'Inativo'],()=>editSector(s));
+ $('sectorCount').textContent=rows.length+' setor(es)';
+ if(!rows.length){const tr=target.insertRow();const td=tr.insertCell();td.colSpan=4;td.textContent='Nenhum setor encontrado.';}
+}
+function editSector(s=null){
+ sectorId=s?.id??null;$('sectorFormTitle').textContent=s?'Editar setor':'Novo setor';
+ $('sectorName').value=s?.nome??'';$('sectorActive').checked=s?.ativo??true;
+ $('sectorForm').hidden=false;$('sectorName').focus();$('sectorForm').scrollIntoView({block:'nearest'});
 }
 function editEquip(e=null){
  equipId=e?.id??null;$('equipFormTitle').textContent=e?'Editar equipamento':'Novo equipamento';
@@ -187,24 +219,26 @@ function editEquip(e=null){
  for(const s of sectorRows.filter(s=>s.ativo||s.id===e?.setor_id))select.append(new Option(s.nome+(s.ativo?'':' (inativo)'),String(s.id)));
  select.value=e?.setor_id??'';$('equipActive').checked=e?.ativo??true;
  const cps=e?.origem==='CPS';$('equipNome').readOnly=cps;$('equipActive').disabled=cps;
- $('equipOriginNote').textContent=cps?'Nome e situação são sincronizados com o CPS. Os demais dados são exclusivos do PCM.':'Cadastro exclusivo do PCM.';
- $('equipForm').hidden=false;$('equipNome').focus();
+ $('equipForm').hidden=false;$('equipNome').focus();$('equipForm').scrollIntoView({block:'nearest'});
 }
 async function loadEquip(){
  equipFeedback('Carregando...');
- try{[equipRows,sectorRows]=await Promise.all([request('/equipamentos'),request('/setores')]);renderEquip();renderSectors();}
- catch(e){equipError(e);}
+ try{[equipRows,sectorRows]=await Promise.all([request('/equipamentos'),request('/setores')]);cadCounts();renderEquip();renderSectors();equipFeedback('');}
+ catch(e){equipError(e);throw e;}
 }
-$('openEquip').onclick=()=>{$('home').hidden=true;$('equipView').hidden=false;$('equipForm').hidden=true;$('sectorPanel').hidden=true;loadEquip();};
+$('openEquip').onclick=()=>{$('home').hidden=true;$('equipView').hidden=false;cadSetTab('equip');loadEquip().catch(()=>{});};
 $('equipBack').onclick=()=>{$('equipView').hidden=true;$('home').hidden=false;};
+$('equipTab').onclick=()=>cadSetTab('equip');
+$('sectorToggle').onclick=()=>cadSetTab('sector');
 $('equipNew').onclick=()=>editEquip();
 $('equipCancel').onclick=()=>{$('equipForm').hidden=true;};
-for(const id of ['equipSearch','equipSource','equipStatus'])$(id).addEventListener(id==='equipSearch'?'input':'change',renderEquip);
-$('sectorToggle').onclick=()=>{$('sectorPanel').hidden=!$('sectorPanel').hidden;};
-$('sectorCancel').onclick=()=>{sectorId=null;$('sectorName').value='';$('sectorActive').checked=true;};
+for(const id of ['equipSearch','equipSource','equipStatus','equipSectorFilter'])$(id).addEventListener(id==='equipSearch'?'input':'change',renderEquip);
+$('sectorSearch').oninput=renderSectors;$('sectorStatus').onchange=renderSectors;
+$('sectorNew').onclick=()=>editSector();
+$('sectorCancel').onclick=()=>{$('sectorForm').hidden=true;sectorId=null;};
 $('sectorForm').onsubmit=async e=>{
  e.preventDefault();$('sectorSave').disabled=true;
- try{await request('/setores'+(sectorId===null?'':'/'+sectorId),{method:sectorId===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('sectorName').value.trim(),ativo:$('sectorActive').checked})});$('sectorCancel').click();$('equipForm').hidden=true;await loadEquip();equipFeedback('Setor salvo.');}
+ try{await request('/setores'+(sectorId===null?'':'/'+sectorId),{method:sectorId===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('sectorName').value.trim(),ativo:$('sectorActive').checked})});$('sectorCancel').click();await loadEquip();equipFeedback('Setor salvo.');}
  catch(e){equipError(e);}finally{$('sectorSave').disabled=false;}
 };
 $('equipForm').onsubmit=async e=>{
@@ -216,10 +250,9 @@ $('equipForm').onsubmit=async e=>{
 };
 $('equipSync').onclick=async()=>{
  $('equipSync').disabled=true;equipFeedback('Sincronizando máquinas...');
- try{const r=await request('/equipamentos/sincronizar',{method:'POST'});await loadEquip();equipFeedback(r.total+' máquinas sincronizadas ('+r.ativos+' ativas, '+r.inativos+' inativas).');}
+ try{const r=await request('/equipamentos/sincronizar',{method:'POST'});await loadEquip();equipFeedback(r.total+' máquinas sincronizadas.');}
  catch(e){equipError(e);}finally{$('equipSync').disabled=false;}
 };
-
 
 let chRows=[],chSectors=[],chEquipment=[];
 const chStatus={ABERTO:'Aberto',EM_ANALISE:'Em análise',VINCULADO:'Vinculado a OS',REJEITADO:'Rejeitado',CANCELADO:'Cancelado'};
