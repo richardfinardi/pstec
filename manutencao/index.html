@@ -313,7 +313,7 @@ function chRender(){
  for(const c of filtered){
    const st=chEffective(c);const card=document.createElement('article');card.className='ch-card';card.dataset.status=st;target.append(card);
    const header=document.createElement('div');header.className='toolbar';card.append(header);
-   chElement(header,'strong','#'+c.id+' · '+c.equipamento||c.setor||'');
+   chElement(header,'strong',['#'+c.id,c.equipamento||c.setor].filter(Boolean).join(' · '));
    chElement(header,'span',chStatus[st]||st,'badge ch-state');
    chElement(card,'div',c.solicitante+' · '+c.setor+' · '+new Date(c.criado_em).toLocaleString('pt-BR'),'ch-meta');
    const alerts=[c.equipamento_parado?'Equipamento parado':'',c.impacto_producao?'Impacto na produção':'',c.risco_acidente?'Risco de acidente':''].filter(Boolean);
