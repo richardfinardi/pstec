@@ -76,7 +76,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.2.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.3.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -203,6 +203,144 @@ def edita_usuario(usuario_id: int,body: UsuarioEdicao,user=Depends(gestor)):
     except UniqueViolation:
         raise HTTPException(409,"Login ja cadastrado")
 
+
+# CPS: conexao separada e transacao somente leitura.
+CPS_CONFIG=BASE / "cps_config.local.json"
+def cps_connect(cfg=None):
+    cfg=cfg if cfg is not None else json.loads(CPS_CONFIG.read_text(encoding="utf-8"))
+    if not cfg.get("dbname") or cfg["dbname"].lower()=="pstec_pcm":
+        raise RuntimeError("Informe o banco original do CPS")
+    return psycopg.connect(**cfg,row_factory=dict_row,connect_timeout=5,
+                           options="-c default_transaction_read_only=on -c statement_timeout=20000")
+
+def read_cps_machines(cfg=None):
+    with cps_connect(cfg) as db:
+        return db.execute((BASE/"cps_maquinas.sql").read_text(encoding="utf-8")).fetchall()
+
+def setup_cps():
+    default=config()
+    cfg={"host":input("Servidor CPS ["+default["host"]+"]: ").strip() or default["host"],
+         "port":int(input("Porta CPS ["+str(default["port"])+"]: ").strip() or default["port"]),
+         "dbname":input("Nome EXATO do banco original CPS: ").strip(),
+         "user":input("Usuario PostgreSQL CPS ["+default["user"]+"]: ").strip() or default["user"],
+         "password":getpass.getpass("Senha PostgreSQL CPS: ")}
+    rows=read_cps_machines(cfg)
+    with CPS_CONFIG.open("w",encoding="utf-8") as f:
+        json.dump(cfg,f,indent=2)
+    print("CPS conectado em modo somente leitura. Maquinas encontradas:",len(rows))
+    print("Configuracao local: nao enviar ao GitHub.")
+
+class SetorBody(BaseModel):
+    nome: str = Field(min_length=1,max_length=150)
+    ativo: bool = True
+
+@router.get("/setores")
+def setores(user=Depends(authenticated)):
+    with connect() as db:
+        return db.execute("SELECT id,nome,ativo FROM pcm.setor WHERE ativo OR %s ORDER BY nome",(user["perfil"]=="GESTOR",)).fetchall()
+
+def save_setor(body, setor_id=None):
+    nome=body.nome.strip()
+    if not nome:
+        raise HTTPException(422,"Nome do setor obrigatorio")
+    with connect() as db:
+        db.execute("LOCK TABLE pcm.setor IN SHARE ROW EXCLUSIVE MODE")
+        if db.execute("SELECT 1 FROM pcm.setor WHERE lower(trim(nome))=lower(%s) AND (%s::bigint IS NULL OR id<>%s::bigint)",(nome,setor_id,setor_id)).fetchone():
+            raise HTTPException(409,"Setor ja cadastrado")
+        if setor_id is None:
+            return db.execute("INSERT INTO pcm.setor(nome,ativo) VALUES (%s,%s) RETURNING id,nome,ativo",(nome,body.ativo)).fetchone()
+        row=db.execute("UPDATE pcm.setor SET nome=%s,ativo=%s WHERE id=%s RETURNING id,nome,ativo",(nome,body.ativo,setor_id)).fetchone()
+        if not row:
+            raise HTTPException(404,"Setor nao encontrado")
+        return row
+
+@router.post("/setores",status_code=201)
+def novo_setor(body:SetorBody,user=Depends(gestor)):
+    return save_setor(body)
+
+@router.put("/setores/{setor_id}")
+def editar_setor(setor_id:int,body:SetorBody,user=Depends(gestor)):
+    return save_setor(body,setor_id)
+
+class EquipamentoBody(BaseModel):
+    nome: str = Field(min_length=1,max_length=200)
+    tag: str | None = Field(default=None,max_length=100)
+    setor_id: int | None = None
+    localizacao: str | None = Field(default=None,max_length=200)
+    fabricante: str | None = Field(default=None,max_length=150)
+    modelo: str | None = Field(default=None,max_length=150)
+    numero_serie: str | None = Field(default=None,max_length=150)
+    criticidade: Literal["BAIXA","MEDIA","ALTA","CRITICA"] | None = None
+    ativo: bool = True
+
+@router.get("/equipamentos")
+def equipamentos(user=Depends(authenticated)):
+    with connect() as db:
+        return db.execute("""
+            SELECT e.id,e.origem,e.cps_codigo,e.nome,e.tag,e.setor_id,
+                   e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade,e.ativo,
+                   s.nome AS setor
+            FROM pcm.equipamento e LEFT JOIN pcm.setor s ON s.id=e.setor_id
+            WHERE e.ativo OR %s ORDER BY e.nome,e.id
+        """,(user["perfil"]=="GESTOR",)).fetchall()
+
+def save_equipamento(body,equipamento_id=None):
+    nome=body.nome.strip()
+    if not nome:
+        raise HTTPException(422,"Nome obrigatorio")
+    vals=tuple((v.strip() or None) if isinstance(v,str) else v for v in
+               (body.tag,body.setor_id,body.localizacao,body.fabricante,body.modelo,body.numero_serie,body.criticidade))
+    with connect() as db:
+        if body.setor_id is not None and not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s",(body.setor_id,)).fetchone():
+            raise HTTPException(422,"Setor inexistente")
+        if equipamento_id is None:
+            return db.execute("""
+                INSERT INTO pcm.equipamento(origem,nome,tag,setor_id,localizacao,fabricante,modelo,numero_serie,criticidade,ativo)
+                VALUES ('PCM',%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+            """,(nome,*vals,body.ativo)).fetchone()
+        old=db.execute("SELECT origem FROM pcm.equipamento WHERE id=%s FOR UPDATE",(equipamento_id,)).fetchone()
+        if not old:
+            raise HTTPException(404,"Equipamento nao encontrado")
+        return db.execute("""
+            UPDATE pcm.equipamento SET nome=CASE WHEN origem='PCM' THEN %s ELSE nome END,
+                tag=%s,setor_id=%s,localizacao=%s,fabricante=%s,modelo=%s,numero_serie=%s,criticidade=%s,
+                ativo=CASE WHEN origem='PCM' THEN %s ELSE ativo END
+            WHERE id=%s RETURNING id
+        """,(nome,*vals,body.ativo,equipamento_id)).fetchone()
+
+@router.post("/equipamentos",status_code=201)
+def novo_equipamento(body:EquipamentoBody,user=Depends(gestor)):
+    return save_equipamento(body)
+
+@router.put("/equipamentos/{equipamento_id}")
+def editar_equipamento(equipamento_id:int,body:EquipamentoBody,user=Depends(gestor)):
+    return save_equipamento(body,equipamento_id)
+
+@router.post("/equipamentos/sincronizar")
+def sincronizar_equipamentos(user=Depends(gestor)):
+    if not CPS_CONFIG.exists():
+        raise HTTPException(503,"Configure a conexao CPS no servidor antes de sincronizar")
+    try:
+        rows=read_cps_machines()
+    except Exception:
+        raise HTTPException(503,"Falha na leitura do cadastro TMAQUINA. Verifique a conexao CPS.")
+    valid=[]
+    for row in rows:
+        if row["cps_empresa"] is None or row["cps_codigo"] is None:
+            raise HTTPException(409,"Cadastro CPS retornou maquina sem identificador")
+        valid.append((row["cps_empresa"],row["cps_codigo"],str(row["nome"] or "").strip() or ("Maquina "+row["cps_codigo"]),row["ativo"]))
+    if len({(x[0],x[1]) for x in valid})!=len(valid):
+        raise HTTPException(409,"Cadastro CPS retornou identificadores duplicados")
+    with connect() as db:
+        with db.cursor() as cur:
+            cur.executemany("""
+                INSERT INTO pcm.equipamento(origem,cps_empresa,cps_codigo,nome,ativo)
+                VALUES ('CPS',%s,%s,%s,%s)
+                ON CONFLICT (cps_empresa,cps_codigo) WHERE origem='CPS'
+                DO UPDATE SET nome=excluded.nome,ativo=excluded.ativo
+            """,valid)
+    return {"total":len(valid),"ativos":sum(1 for x in valid if x[3]),"inativos":sum(1 for x in valid if not x[3])}
+
 def setup():
     if CONFIG.exists():
         cfg=config()
@@ -253,9 +391,11 @@ def change_password():
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",choices=["setup","change-password"])
+    parser.add_argument("action",choices=["setup","change-password","setup-cps"])
     args=parser.parse_args()
     if args.action=="setup":
         setup()
+    elif args.action=="setup-cps":
+        setup_cps()
     else:
         change_password()
