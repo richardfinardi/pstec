@@ -26,6 +26,11 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 
 .qr-row-btn{margin-left:5px;white-space:nowrap}.qr-dialog{width:min(490px,96vw)}.qr-inline{display:flex;gap:8px}.qr-inline input{min-width:0}.qr-file{position:relative;display:inline-flex;align-items:center;background:#edf3fc;color:var(--blue);padding:10px 14px;border-radius:8px;margin:0;cursor:pointer}.qr-file input{position:absolute;inset:0;opacity:0;cursor:pointer}.qr-dialog video{width:100%;max-height:360px;object-fit:contain;background:#111;border-radius:8px}.qr-print-dialog{width:min(860px,96vw)}.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:9px;margin-top:15px}.qr-label{background:#fff;color:#000;border:1px solid #a0a0a0;border-radius:4px;padding:8px;text-align:center;break-inside:avoid;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;overflow-wrap:anywhere}.qr-label b{font-size:12px}.qr-label .qr-name{font-size:13px;font-weight:700;line-height:1.2}.qr-label .qr-info{font-size:10px;line-height:1.2}.qr-label img{width:118px;height:118px;image-rendering:pixelated}#qrPrintRoot{display:none}
 @media print{@page{size:A4 portrait;margin:9mm}body.qr-printing{background:#fff!important}body.qr-printing>header,body.qr-printing>main{display:none!important}body.qr-printing #qrPrintRoot{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm;margin:0;width:100%}body.qr-printing .qr-label{min-height:51mm;padding:2mm;border:0.3mm solid #555;border-radius:0;break-inside:avoid;page-break-inside:avoid}body.qr-printing .qr-label img{width:30mm;height:30mm}body.qr-printing .qr-label .qr-name{font-size:10pt}body.qr-printing .qr-label .qr-info{font-size:8pt}}
+
+.ch-quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.ch-quick-btn{background:#e5edf8;color:#003b96;padding:6px 10px;font-size:12px;border:1px solid transparent}.ch-quick-btn[aria-pressed=true]{background:#003b96;color:#fff}.ch-card .ch-state{font-size:12px;line-height:1.2;padding:5px 8px;white-space:normal;text-align:center;font-weight:750;max-width:100%}.ch-card[data-status="FINALIZADA"]{border-left-color:#15803d}.ch-card[data-status="FINALIZADA"] .ch-state{background:#dcfce7;color:#166534}.ch-card[data-status="CANCELADO"] .ch-state,.ch-card[data-status="REJEITADO"] .ch-state{background:#fee2e2;color:#991b1b}.ch-card[data-status="EM_EXECUCAO"]{border-left-color:#2563eb}.ch-card[data-status="EM_EXECUCAO"] .ch-state{background:#dbeafe;color:#1e40af}.ch-card[data-status="AGUARDANDO_VALIDACAO"]{border-left-color:#7c3aed}.ch-card[data-status="AGUARDANDO_VALIDACAO"] .ch-state{background:#ede9fe;color:#5b21b6}.ch-card[data-status="EM_ANALISE"],.ch-card[data-status="AGUARDANDO_COMPRA"],.ch-card[data-status="AGUARDANDO_TERCEIRO"],.ch-card[data-status="PARALISADA"]{border-left-color:#d97706}.ch-card[data-status="EM_ANALISE"] .ch-state,.ch-card[data-status="AGUARDANDO_COMPRA"] .ch-state,.ch-card[data-status="AGUARDANDO_TERCEIRO"] .ch-state,.ch-card[data-status="PARALISADA"] .ch-state{background:#fef3c7;color:#92400e}.ch-closed-date{font-size:12px;font-weight:650;color:#166534;margin:5px 0}.ch-card[data-status="CANCELADO"] .ch-closed-date{color:#991b1b}#chForm{border:1px solid var(--border);border-radius:9px;padding:14px;margin:10px 0;background:#f8fafc}#chForm h2{margin:0;font-size:18px}#chForm label{margin:8px 0 4px}#chForm .actions{margin-top:12px}#chForm .toolbar{gap:6px}#chamadosView .feedback{min-height:0;margin:8px 0}#chamadosView>.actions{margin-top:12px}
+@media screen and (max-width:700px){
+ body{font-size:14px;line-height:1.4}header{display:flex;flex-wrap:nowrap;gap:7px;padding:6px 8px;min-height:49px;align-items:center}header .header-title{display:none}.brand-pair{order:0;padding:3px 5px;gap:4px;border-radius:5px;max-width:49%;min-width:0}.brand-pair .brand-rf{width:clamp(61px,22vw,105px);height:auto}.brand-pair .brand-pstec{width:clamp(42px,15vw,67px);height:auto;max-height:29px}.brand-divider{height:20px;flex-shrink:0}.bar{order:0;margin-left:auto;gap:6px;min-width:0}.bar .user-identity{min-width:0}.bar .user-identity #userName{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}.user-identity #userProfile{font-size:10px;margin-top:2px}.bar #logout{padding:5px 8px;font-size:12px;min-height:34px}main{padding:8px 6px}.box{padding:10px;border-radius:9px}h1{font-size:20px;margin:0 0 3px}.eyebrow{display:none}button,.secondary{padding:7px 10px;font-size:13px;min-height:36px}.toolbar{gap:6px}label{margin:9px 0 4px;font-size:13px}input,select,textarea{font-size:16px;padding:7px 9px;min-height:38px;border-radius:6px}input[type=checkbox],input[type=radio]{min-height:0;min-width:16px;width:16px;height:16px}textarea{min-height:75px}.form-grid{grid-template-columns:minmax(0,1fr);gap:3px}.actions{gap:6px;margin-top:8px}.feedback{min-height:0;margin:6px 0;font-size:12px}.grid{margin-top:10px;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}.module{padding:9px;min-height:50px}.module small{font-size:11px}#chamadosView>.actions{margin-top:8px}#chForm{padding:8px;margin:8px 0}#chForm h2{font-size:16px}#chForm .toolbar{flex-wrap:nowrap}#chForm .toolbar button{white-space:nowrap}#chForm label{margin-top:7px}#chForm .check-row{display:grid;grid-template-columns:1fr;gap:3px}#chForm .check-row label{margin:2px 0;font-size:13px;min-height:27px}.ch-card{padding:8px;margin:7px 0;border-radius:6px}.ch-card .toolbar{align-items:flex-start}.ch-card .toolbar strong{font-size:14px;flex:1;min-width:0}.ch-card .ch-state{font-size:11px;max-width:48%;padding:4px 6px}.ch-meta{font-size:12px;margin:3px 0}.ch-desc{margin:6px 0}.ch-card .actions{margin-top:5px;gap:5px}.ch-card button{font-size:12px;padding:5px 8px;min-height:32px}.history-open{margin-top:6px}.ch-history{padding:8px;margin-top:8px}.ch-history .note{padding:7px 8px;margin:5px 0}.ch-quick{gap:4px;margin:7px 0}.ch-quick-btn{font-size:11px;padding:5px 7px;min-height:32px}.ch-alert{font-size:12px}#chamadosView>.form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}#chamadosView>.form-grid input,#chamadosView>.form-grid select{width:100%;min-width:0}#osView{padding:9px}.os-dhead{padding:9px 10px}.os-dhead h2{font-size:17px}.os-dbody{padding:9px 10px}.os-dialog{max-height:94dvh}.os-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.os-filters{gap:6px}.cad-tabs{margin-top:8px}.cad-toolbar{margin:5px 0}.cad-form{padding:9px}.login{margin:3vh auto;padding:15px}
+}
 </style>
 </head>
 <body>
@@ -81,8 +86,8 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 </div><label for="chDesc">Descrição do problema</label><textarea id="chDesc" required maxlength="10000"></textarea>
 <div class="check-row"><label><input type="checkbox" id="chParado">Equipamento parado</label><label><input type="checkbox" id="chImpacto">Impacto na produção</label><label><input type="checkbox" id="chRisco">Risco de acidente</label></div>
 <div class="actions"><button id="chSave" type="submit">Abrir chamado</button><button id="chCancel" type="button" class="secondary">Cancelar</button></div></form>
-<div class="form-grid"><div><label for="chSearch">Pesquisar</label><input id="chSearch" placeholder="Número, solicitante, setor, equipamento ou descrição"></div><div><label for="chFilter">Status</label><select id="chFilter"><option value="">Todos</option><option value="ABERTO">Aberto</option><option value="EM_ANALISE">Em análise</option><option value="VINCULADO">Vinculado a OS</option><option value="REJEITADO">Rejeitado</option><option value="CANCELADO">Cancelado</option></select></div></div>
-<div id="chRows"></div></section><section id="osView" class="box" hidden>
+<div class="form-grid"><div><label for="chSearch">Pesquisar</label><input id="chSearch" placeholder="Número, solicitante, setor, equipamento ou descrição"></div><div><label for="chFilter">Status</label><select id="chFilter"><option value="ATIVOS" selected>Em aberto / andamento</option><option value="">Todos</option><option value="ABERTO">Aberto</option><option value="EM_ANALISE">Em análise</option><option value="VINCULADO">Vinculado a OS (todos)</option><option value="A_PLANEJAR">A planejar</option><option value="PROGRAMADA">Programado</option><option value="EM_EXECUCAO">Em execução</option><option value="AGUARDANDO_COMPRA">Aguardando compra</option><option value="AGUARDANDO_TERCEIRO">Aguardando terceiro</option><option value="PARALISADA">Paralisado</option><option value="AGUARDANDO_VALIDACAO">Aguardando validação</option><option value="FINALIZADA">Finalizado</option><option value="REJEITADO">Rejeitado</option><option value="CANCELADO">Cancelado</option></select></div></div>
+<div id="chQuick" class="ch-quick" role="group" aria-label="Filtros rápidos"></div><div id="chRows"></div></section><section id="osView" class="box" hidden>
 <div class="toolbar"><div><div class="eyebrow">Manutenção</div><h1>Ordens de serviço</h1></div><div class="os-head-actions"><button id="osNew" type="button">Nova OS</button><button id="osReload" type="button" class="secondary">Atualizar</button><button id="osBack" type="button" class="secondary">Voltar</button></div></div>
 <div class="os-tabs"><button id="osKanbanTab" type="button" class="secondary" aria-selected="true">Kanban</button><button id="osCalendarTab" type="button" class="secondary" aria-selected="false">Calendário</button></div>
 <div class="os-filters"><div><label for="osSearch">Pesquisar</label><input id="osSearch" placeholder="OS, título, equipamento, responsável"></div><div><label for="osSectorFilter">Setor</label><select id="osSectorFilter"><option value="">Todos</option></select></div><div><label for="osPriorityFilter">Prioridade</label><select id="osPriorityFilter"><option value="">Todas</option><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div><div><label for="osResponsibleFilter">Responsável</label><select id="osResponsibleFilter"><option value="">Todos</option></select></div><label><input id="osClosed" type="checkbox" checked> Exibir encerradas</label></div>
@@ -294,24 +299,29 @@ $('equipSync').onclick=async()=>{
 };
 
 let chRows=[],chSectors=[],chEquipment=[];
-const chStatus={ABERTO:'Aberto',EM_ANALISE:'Em análise',VINCULADO:'Vinculado a OS',REJEITADO:'Rejeitado',CANCELADO:'Cancelado'};
+const chStatus={ABERTO:'Aberto',EM_ANALISE:'Em análise',VINCULADO:'Vinculado a OS',REJEITADO:'Rejeitado',CANCELADO:'Cancelado',A_PLANEJAR:'A planejar',PROGRAMADA:'Programado',EM_EXECUCAO:'Em execução',AGUARDANDO_COMPRA:'Aguardando compra',AGUARDANDO_TERCEIRO:'Aguardando terceiro',PARALISADA:'Paralisado',AGUARDANDO_VALIDACAO:'Aguardando validação',FINALIZADA:'Finalizado',CANCELADA:'Cancelado'};
+function chEffective(c){const st=c.status_exibicao||(c.status==='VINCULADO'&&c.os_status?c.os_status:c.status);return st==='CANCELADA'?'CANCELADO':st;}
+function chMatches(c,status){const st=chEffective(c);return !status||(status==='ATIVOS'?!['FINALIZADA','CANCELADO','REJEITADO'].includes(st):status==='VINCULADO'?c.status==='VINCULADO':st===status);}
+function chQuickRender(){const box=$('chQuick'),selected=$('chFilter').value;box.replaceChildren();for(const [st,label] of [['ATIVOS','Em andamento'],['FINALIZADA','Finalizados'],['CANCELADO','Cancelados'],['','Todos']]){const b=document.createElement('button');b.type='button';b.className='ch-quick-btn';b.setAttribute('aria-pressed',String(st===selected));b.dataset.filter=st;b.textContent=label+' '+chRows.filter(c=>chMatches(c,st)).length;b.onclick=()=>{$('chFilter').value=st;chRender();};box.append(b);}}
 function chFeedback(t,bad=false){$('chMsg').textContent=t;$('chMsg').style.color=bad?'#b91c1c':'';}
 function chError(e){if(e.status===401)showLogin(e.message);else chFeedback(e.message,true);}
 function chElement(parent,tag,value,cls=''){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;}
 function chRender(){
  const q=$('chSearch').value.trim().toLowerCase(),status=$('chFilter').value,target=$('chRows');target.replaceChildren();
- const filtered=chRows.filter(c=>(!status||c.status===status)&&[c.id,c.solicitante,c.setor,c.equipamento,c.local_descricao,c.descricao].some(v=>String(v??'').toLowerCase().includes(q)));
+ chQuickRender();
+ const filtered=chRows.filter(c=>chMatches(c,status)&&[c.id,c.os_id,c.solicitante,c.setor,c.equipamento,c.local_descricao,c.descricao,chStatus[chEffective(c)]].some(v=>String(v??'').toLowerCase().includes(q)));
  for(const c of filtered){
-   const card=document.createElement('article');card.className='ch-card';card.dataset.status=c.status;target.append(card);
+   const st=chEffective(c);const card=document.createElement('article');card.className='ch-card';card.dataset.status=st;target.append(card);
    const header=document.createElement('div');header.className='toolbar';card.append(header);
    chElement(header,'strong','#'+c.id+' · '+[c.equipamento,c.local_descricao].filter(Boolean).join(' / '));
-   chElement(header,'span',chStatus[c.status]||c.status,'badge');
+   chElement(header,'span',chStatus[st]||st,'badge ch-state');
    chElement(card,'div',c.solicitante+' · '+c.setor+' · '+new Date(c.criado_em).toLocaleString('pt-BR'),'ch-meta');
    const alerts=[c.equipamento_parado?'Equipamento parado':'',c.impacto_producao?'Impacto na produção':'',c.risco_acidente?'Risco de acidente':''].filter(Boolean);
    if(alerts.length)chElement(card,'div',alerts.join(' · '),'ch-alert');
    chElement(card,'div',c.descricao,'ch-desc');
    if(c.motivo)chElement(card,'div','Motivo: '+c.motivo,'ch-meta');
-   if(c.os_id)chElement(card,'div','OS #'+c.os_id+' · '+(c.os_status||''),'ch-meta');
+   if(c.os_id)chElement(card,'div','OS #'+c.os_id,'ch-meta');
+   if(c.encerrado_em)chElement(card,'div',(st==='FINALIZADA'?'Finalizado em: ':'Cancelado em: ')+new Date(c.encerrado_em).toLocaleString('pt-BR'),'ch-closed-date');
    let actions=[];
    if(hasPerm('chamados_triagem')){
       if(c.status==='ABERTO')actions=[['EM_ANALISE','Analisar'],['REJEITADO','Rejeitar'],['CANCELADO','Cancelar']];
@@ -330,7 +340,8 @@ function chRender(){
    }
    chHistory(card,c.id);
  }
- chFeedback(filtered.length+' chamado(s)');
+ if(!filtered.length)chElement(target,'div','Nenhum chamado encontrado.','ch-meta');
+ chFeedback(filtered.length+' de '+chRows.length+' chamado(s)');
 }
 async function chLoad(){
  chFeedback('Carregando...');
@@ -356,7 +367,7 @@ async function chAction(id,status,button){
  try{await request('/chamados/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,motivo})});await chLoad();}
  catch(e){chError(e);}finally{button.disabled=false;}
 }
-$('openChamados').onclick=()=>{$('home').hidden=true;$('chamadosView').hidden=false;$('chForm').hidden=true;chLoad();};
+$('openChamados').onclick=()=>{$('home').hidden=true;$('chamadosView').hidden=false;$('chForm').hidden=true;$('chFilter').value='ATIVOS';$('chSearch').value='';chLoad();};
 $('chBack').onclick=()=>{$('chamadosView').hidden=true;$('chForm').hidden=true;$('home').hidden=false;};
 $('chReload').onclick=chLoad;$('chNew').onclick=chNew;$('chCancel').onclick=()=>{$('chForm').hidden=true;};
 $('chSearch').oninput=chRender;$('chFilter').onchange=chRender;
@@ -367,7 +378,7 @@ $('chForm').onsubmit=async e=>{
  const data={setor_id:Number($('chSector').value),equipamento_id:$('chEquip').value?Number($('chEquip').value):null,local_descricao:$('chLocal').value.trim()||null,descricao:$('chDesc').value.trim(),equipamento_parado:$('chParado').checked,impacto_producao:$('chImpacto').checked,risco_acidente:$('chRisco').checked};
  if(!data.equipamento_id&&!data.local_descricao){chFeedback('Informe o equipamento ou o local.',true);return;}
  const result=await request('/chamados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
- $('chForm').hidden=true;$('chFilter').value='';$('chSearch').value='';await chLoad();chFeedback('Chamado #'+result.id+' aberto.');
+ $('chForm').hidden=true;$('chFilter').value='ATIVOS';$('chSearch').value='';await chLoad();chFeedback('Chamado #'+result.id+' aberto.');
  }catch(e){chError(e);}finally{$('chSave').disabled=false;}
 };
 
