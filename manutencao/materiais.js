@@ -68,15 +68,31 @@ async function matCatalogOpen(o=null){
  try{const companies=await matCompaniesLoad();for(const c of companies)$('matEmpresa').append(new Option(c.cod_empresa+' - '+c.nome,String(c.cod_empresa)));if(companies.length===1)$('matEmpresa').value=String(companies[0].cod_empresa);await matCompanyChange();}catch(e){matError(e);}
 }
 function matDate(v){return v?String(v).slice(0,10).split('-').reverse().join('/'):'—';}
+const matCpsStages={'COM COTACAO':'Com cotação','COM ORDEM DE COMPRA':'Com ordem de compra','RECEBIDO':'Recebido','RECEBIDO PARCIAL':'Recebido parcialmente','CANCELADO':'Cancelado no CPS','SEM ITENS':'Sem itens no CPS','SEM CHAVE DE RASTREIO':'Sem chave de rastreio','SOLICITADO - SEM VINCULO DE COMPRA IDENTIFICADO':'Aguardando cotação / compra'};
+function matCpsProgress(parent,x){
+ if(!x)return;
+ const details=osEl(parent,'div',null,'mat-cps-progress');
+ const cot=x.cotacoes||[],ocs=x.ordens_compra||[];
+ const steps=osEl(details,'div',null,'mat-cps-steps');
+ osEl(steps,'span','SC #'+x.solicitacao,'mat-cps-step');
+ for(const c of cot){const el=osEl(steps,'span','Cotação #'+c.cod_cotacao,'mat-cps-step mat-cps-quote');el.title=[c.status,c.fornecedor,matDate(c.dt_cotacao)].filter(Boolean).join(' · ');}
+ const ocIds=new Set();
+ for(const oc of ocs){const id=String(oc.cod_oc);if(ocIds.has(id))continue;ocIds.add(id);const active=ocs.some(v=>String(v.cod_oc)===id&&!v.cancelado);const el=osEl(steps,'span','OC #'+id+(active?'':' (cancelada)'),'mat-cps-step '+(active?'mat-cps-oc':'mat-cps-cancel'));el.title=[oc.status_oc,oc.fornecedor,matDate(oc.dt_oc)].filter(Boolean).join(' · ');}
+ if(x.qtde_entregue!=null)osEl(steps,'span','Recebido '+matQty(x.qtde_entregue)+' / '+matQty(x.qtde)+' '+(x.unidade||''),'mat-cps-step '+(Number(x.qtde_entregue)>0?'mat-cps-oc':''));
+ if(cot.length||ocs.length){const d=osEl(details,'details',null,'mat-cps-detail');osEl(d,'summary','Detalhes de compras');
+  for(const c of cot)osEl(d,'div',['Cotação #'+c.cod_cotacao,matDate(c.dt_cotacao),c.status,c.fornecedor].filter(Boolean).join(' · '),'os-meta');
+  for(const oc of ocs)osEl(d,'div',['OC #'+oc.cod_oc,oc.cancelado?'Cancelada':oc.status_oc,oc.fornecedor,'Quantidade vinculada: '+matQty(oc.qtde_vinculada),oc.qtde_entregue_vinculada==null?'':'Recebida: '+matQty(oc.qtde_entregue_vinculada),oc.dt_prevista?'Previsão: '+matDate(oc.dt_prevista):''].filter(Boolean).join(' · '),'os-meta');
+ }
+}
 function matRow(parent,n,refresh,inOS=false){
  const row=osEl(parent,'article',null,'mat-product');const left=osEl(row,'div');osEl(left,'strong',(inOS?'':'OS #'+n.os_id+' · ')+(n.cod_interno?n.cod_interno+' · ':'')+n.descricao);
  osEl(left,'div',matCompanyName(n.cod_empresa)+' · '+matQty(n.quantidade)+' '+n.unidade+' · '+(n.destino==='ESTOQUE'?'Usar estoque':'Compra')+' · Necessidade: '+matDate(n.necessidade_em),'os-meta');
- const st=osEl(left,'div',matStates[n.status]||n.status,'mat-state');st.dataset.state=n.status;
+ const x=n.rastreio_cps;const st=osEl(left,'div',x?(matCpsStages[x.etapa_rastreio]||x.etapa_rastreio):(matStates[n.status]||n.status),'mat-state');st.dataset.state=n.status;if(x)st.dataset.cpsStage=x.etapa_rastreio;
  osEl(left,'div','Solicitado por '+n.criado_nome+' · '+osDate(n.criado_em)+(n.revisado_nome?' · Revisado por '+n.revisado_nome:''),'os-meta');
  if(n.observacao)osEl(left,'div',n.observacao,'ch-desc');if(n.motivo)osEl(left,'div',n.motivo,'ch-desc');
  if(n.status==='AGUARDANDO_ALMOXARIFADO')osEl(left,'div','Solicitar saída avulsa no CPS, informando OS '+n.os_id+' no campo U_OS_MANUTENCAO. Não é uma reserva nem uma baixa.','os-meta');
  if(n.status==='APROVADA_PENDENTE_CPS')osEl(left,'div',n.integracao_erro||'Aprovada no PCM. Aguardando envio ao CPS.','os-meta');
- if(n.cps_solicitacao)osEl(left,'div','SC #'+n.cps_solicitacao,'os-meta');
+ if(x)matCpsProgress(left,x);else if(n.cps_solicitacao)osEl(left,'div','SC #'+n.cps_solicitacao,'os-meta');if(n.rastreio_erro)osEl(left,'div',n.rastreio_erro,'os-meta');
  const actions=osEl(row,'div',null,'mat-actions');
  if(n.status==='APROVADA_PENDENTE_CPS'&&hasPerm('materiais_aprovar')){const b=osEl(actions,'button','Enviar ao CPS','secondary');b.type='button';b.onclick=async()=>{b.disabled=true;try{const r=await request('/materiais/necessidades/'+n.id+'/enviar-cps',{method:'POST'});await refresh();if(r.erro)alert(r.erro);else if(r.cps_solicitacao)alert('SC #'+r.cps_solicitacao+' gerada no CPS.');}catch(e){alert(e.message);}finally{b.disabled=false;}};}
  if(n.status==='PENDENTE'&&!['FINALIZADA','CANCELADA'].includes(n.os_status)){
@@ -127,7 +143,7 @@ async function matOsSection(box,o){
    const sc=section(hist,'Solicitações no CPS ('+new Set(data.solicitacoes.map(x=>x.cod_empresa+':'+x.solicitacao)).size+')',opened[0]??false);
    for(const x of data.solicitacoes){
     const r=osEl(sc,'div',null,'mat-os-cps-row');osEl(r,'strong','SC #'+x.solicitacao+' · '+(x.descricao||x.cod_interno||''));
-    osEl(r,'div',matCompanyName(x.cod_empresa)+' · '+matQty(x.qtde)+' '+(x.unidade||'')+' · '+(x.situacao||x.status||'')+' · Entregue: '+(x.qtde_entregue==null?'—':matQty(x.qtde_entregue)),'os-meta');
+    osEl(r,'div',matCompanyName(x.cod_empresa)+' · '+matQty(x.qtde)+' '+(x.unidade||'')+' · '+(matCpsStages[x.etapa_rastreio]||x.situacao||x.status||''),'os-meta');if(x.etapa_rastreio)matCpsProgress(r,x);
    }
    if(!data.solicitacoes.length)osEl(sc,'div','Nenhuma SC vinculada.','os-meta');
    const saidas=section(hist,'Saídas avulsas no CPS ('+new Set(data.saidas.map(x=>x.cod_empresa+':'+x.saida)).size+')',opened[1]??false);
@@ -143,7 +159,7 @@ async function matOsSection(box,o){
  reload.onclick=refresh;matReturn=refresh;await refresh();
 }
 async function matQueue(){
- $('matQueueRows').textContent='Carregando...';try{if(!matCompanies.length)await matCompaniesLoad();const rows=await request('/materiais/necessidades');const q=$('matQueueSearch').value.toLowerCase(),status=$('matQueueStatus').value,empresa=$('matQueueEmpresa').value;const target=$('matQueueRows');target.replaceChildren();for(const n of rows.filter(n=>(!empresa||String(n.cod_empresa)===empresa)&&(!status||n.status===status)&&[n.os_id,n.descricao,n.cod_interno,n.os_titulo,n.criado_nome,matCompanyName(n.cod_empresa)].some(v=>String(v??'').toLowerCase().includes(q))))matRow(target,n,matQueue);if(!target.children.length)osEl(target,'div','Nenhuma necessidade encontrada.','os-meta');}catch(e){$('matQueueRows').textContent=e.message;}
+ $('matQueueRows').textContent='Carregando...';try{if(!matCompanies.length)await matCompaniesLoad();const rows=await request('/materiais/necessidades');const q=$('matQueueSearch').value.toLowerCase(),status=$('matQueueStatus').value,empresa=$('matQueueEmpresa').value;const target=$('matQueueRows');target.replaceChildren();for(const n of rows.filter(n=>(!empresa||String(n.cod_empresa)===empresa)&&(!status||n.status===status)&&[n.os_id,n.descricao,n.cod_interno,n.os_titulo,n.criado_nome,matCompanyName(n.cod_empresa),n.cps_solicitacao,n.rastreio_cps?.etapa_rastreio,...(n.rastreio_cps?.cotacoes||[]).map(c=>c.cod_cotacao),...(n.rastreio_cps?.ordens_compra||[]).map(o=>o.cod_oc)].some(v=>String(v??'').toLowerCase().includes(q))))matRow(target,n,matQueue);if(!target.children.length)osEl(target,'div','Nenhuma necessidade encontrada.','os-meta');}catch(e){$('matQueueRows').textContent=e.message;}
 }
 function matInit(){
  $('openMaterials').onclick=()=>{$('home').hidden=true;$('matView').hidden=false;$('matQueueStatus').value=hasPerm('materiais_aprovar')?'PENDENTE':'';$('matQueueEmpresa').replaceChildren(new Option('Todas',''));matCompaniesLoad().then(rows=>{for(const e of rows)$('matQueueEmpresa').append(new Option(e.cod_empresa+' - '+e.nome,String(e.cod_empresa)));return matQueue();}).catch(e=>{$('matQueueRows').textContent=e.message;});};
