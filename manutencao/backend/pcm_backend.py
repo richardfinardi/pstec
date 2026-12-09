@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.7.3"}
+        return {"status":"ok","modulo":"PCM","versao":"0.7.4"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -908,6 +908,12 @@ def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(aut
         os_editar_aberta(old)
         if old["status"]!="EM_EXECUCAO":
             raise HTTPException(409,"Checklist disponivel somente durante a execucao")
+        anterior=db.execute("""
+            SELECT descricao,resultado,observacao FROM pcm.os_checklist_item
+            WHERE os_id=%s AND id=%s AND tipo='CONFIRMACAO' FOR UPDATE
+        """,(os_id,item_id)).fetchone()
+        if not anterior:
+            raise HTTPException(404,"Atividade nao encontrada")
         row=db.execute("""
             UPDATE pcm.os_checklist_item SET resultado=%s,observacao=%s,
             respondido_por=CASE WHEN %s::text IS NULL THEN NULL ELSE %s END,
@@ -916,6 +922,13 @@ def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(aut
         """,(body.resultado,obs,body.resultado,user["id"],body.resultado,os_id,item_id)).fetchone()
         if not row:
             raise HTTPException(404,"Atividade nao encontrada")
+        labels={None:"Pendente","EXECUTADA":"Executada","NAO_EXECUTADA":"Não executada","NAO_APLICAVEL":"Não aplicável"}
+        antes=anterior["resultado"] or None
+        acao="Desmarcou" if body.resultado is None else "Marcou" if body.resultado=="EXECUTADA" else "Registrou resultado"
+        texto=acao+": "+anterior["descricao"]+"\n"+labels.get(antes,antes)+" → "+labels[body.resultado]
+        if obs:
+            texto+="\nJustificativa: "+obs
+        os_evento(db,os_id,user,"CHECKLIST",texto)
         # O lock da OS serializa respostas e a transicao automatica na mesma transacao.
         checklist=db.execute("""
             SELECT count(*) AS total,
