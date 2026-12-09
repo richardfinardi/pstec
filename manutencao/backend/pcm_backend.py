@@ -77,7 +77,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.5.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.6.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -271,6 +271,7 @@ class EquipamentoBody(BaseModel):
     fabricante: str | None = Field(default=None,max_length=150)
     modelo: str | None = Field(default=None,max_length=150)
     numero_serie: str | None = Field(default=None,max_length=150)
+    responsavel: str | None = Field(default=None,max_length=200)
     criticidade: Literal["BAIXA","MEDIA","ALTA","CRITICA"] | None = None
     ativo: bool = True
 
@@ -279,7 +280,7 @@ def equipamentos(user=Depends(authenticated)):
     with connect() as db:
         return db.execute("""
             SELECT e.id,e.origem,e.cps_codigo,e.nome,e.tag,e.setor_id,
-                   e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade,e.ativo,
+                   e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade,e.ativo,e.responsavel,
                    s.nome AS setor
             FROM pcm.equipamento e LEFT JOIN pcm.setor s ON s.id=e.setor_id
             WHERE e.ativo OR %s ORDER BY e.nome,e.id
@@ -290,21 +291,21 @@ def save_equipamento(body,equipamento_id=None):
     if not nome:
         raise HTTPException(422,"Nome obrigatorio")
     vals=tuple((v.strip() or None) if isinstance(v,str) else v for v in
-               (body.tag,body.setor_id,body.localizacao,body.fabricante,body.modelo,body.numero_serie,body.criticidade))
+               (body.tag,body.setor_id,body.localizacao,body.fabricante,body.modelo,body.numero_serie,body.criticidade,body.responsavel))
     with connect() as db:
         if body.setor_id is not None and not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s",(body.setor_id,)).fetchone():
             raise HTTPException(422,"Setor inexistente")
         if equipamento_id is None:
             return db.execute("""
-                INSERT INTO pcm.equipamento(origem,nome,tag,setor_id,localizacao,fabricante,modelo,numero_serie,criticidade,ativo)
-                VALUES ('PCM',%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+                INSERT INTO pcm.equipamento(origem,nome,tag,setor_id,localizacao,fabricante,modelo,numero_serie,criticidade,responsavel,ativo)
+                VALUES ('PCM',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
             """,(nome,*vals,body.ativo)).fetchone()
         old=db.execute("SELECT origem FROM pcm.equipamento WHERE id=%s FOR UPDATE",(equipamento_id,)).fetchone()
         if not old:
             raise HTTPException(404,"Equipamento nao encontrado")
         return db.execute("""
             UPDATE pcm.equipamento SET nome=CASE WHEN origem='PCM' THEN %s ELSE nome END,
-                tag=%s,setor_id=%s,localizacao=%s,fabricante=%s,modelo=%s,numero_serie=%s,criticidade=%s,
+                tag=%s,setor_id=%s,localizacao=%s,fabricante=%s,modelo=%s,numero_serie=%s,criticidade=%s,responsavel=%s,
                 ativo=CASE WHEN origem='PCM' THEN %s ELSE ativo END
             WHERE id=%s RETURNING id
         """,(nome,*vals,body.ativo,equipamento_id)).fetchone()
@@ -340,7 +341,7 @@ def sincronizar_equipamentos(user=Depends(gestor)):
         db.execute("LOCK TABLE pcm.equipamento IN SHARE ROW EXCLUSIVE MODE")
         # Nao remover equipamentos que ja tenham historico ou dados complementares.
         protegidos = """(
-            num_nonnulls(e.tag,e.setor_id,e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade)>0
+            num_nonnulls(e.tag,e.setor_id,e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade,e.responsavel)>0
             OR EXISTS(SELECT 1 FROM pcm.chamado c WHERE c.equipamento_id=e.id)
             OR EXISTS(SELECT 1 FROM pcm.ordem_servico o WHERE o.equipamento_id=e.id)
             OR EXISTS(SELECT 1 FROM pcm.checklist_modelo m WHERE m.equipamento_id=e.id)
@@ -504,7 +505,8 @@ class OSBody(BaseModel):
     prioridade:PrioridadeOS="MEDIA"
     previsto_inicio:datetime|None=None
     previsto_fim:datetime|None=None
-    responsaveis:list[int]=Field(default_factory=list,max_length=100)
+    lideres:list[int]=Field(default_factory=list,max_length=100)
+    tecnicos:list[int]=Field(default_factory=list,max_length=100)
 
 class OSNova(OSBody):
     chamado_id:int|None=None
@@ -543,9 +545,9 @@ def os_acesso(db,os_id,user,lock=False):
     row=db.execute("""
         SELECT o.* FROM pcm.ordem_servico o
         WHERE o.id=%s AND (%s OR EXISTS(
-            SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s
+            SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s AND r.papel=%s
         ))
-    """+(" FOR UPDATE OF o" if lock else ""),(os_id,user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchone()
+    """+(" FOR UPDATE OF o" if lock else ""),(os_id,user["perfil"]=="GESTOR",user["id"],user["perfil"])).fetchone()
     if not row:
         raise HTTPException(404,"OS nao encontrada")
     return row
@@ -571,20 +573,23 @@ def os_dados(db,body):
         raise HTTPException(422,"Selecione um setor ativo")
     if body.equipamento_id is not None and not db.execute("SELECT 1 FROM pcm.equipamento WHERE id=%s AND ativo",(body.equipamento_id,)).fetchone():
         raise HTTPException(422,"Selecione um equipamento ativo")
-    ids=sorted(set(body.responsaveis))
-    if ids:
-        encontrados=db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil IN ('GESTOR','LIDER','TECNICO')",(ids,)).fetchall()
-        if len(encontrados)!=len(ids):
-            raise HTTPException(422,"Responsavel inativo ou invalido")
+    ids=[]
+    for papel,grupo in (("LIDER",body.lideres),("TECNICO",body.tecnicos)):
+        grupo=sorted(set(grupo))
+        if grupo:
+            encontrados=db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil=%s",(grupo,papel)).fetchall()
+            if len(encontrados)!=len(grupo):
+                raise HTTPException(422,"Responsavel inativo ou com perfil incompatível: "+papel)
+        ids.extend((i,papel) for i in grupo)
     return (titulo,desc,body.equipamento_id,body.setor_id,local,body.natureza,
             (body.especialidade or "").strip() or None,body.prioridade,body.previsto_inicio,body.previsto_fim),ids
 
 def os_salvar_responsaveis(db,os_id,ids):
     db.execute("DELETE FROM pcm.os_responsavel WHERE os_id=%s",(os_id,))
     with db.cursor() as cur:
-        cur.executemany("INSERT INTO pcm.os_responsavel(os_id,usuario_id) VALUES (%s,%s)",[(os_id,i) for i in ids])
+        cur.executemany("INSERT INTO pcm.os_responsavel(os_id,usuario_id,papel) VALUES (%s,%s,%s)",[(os_id,i,papel) for i,papel in ids])
 
-def os_vincular(db,chamado_id,os_id):
+def os_vincular(db,chamado_id,os_id,user):
     c=db.execute("SELECT * FROM pcm.chamado WHERE id=%s FOR UPDATE",(chamado_id,)).fetchone()
     if not c:
         raise HTTPException(404,"Chamado nao encontrado")
@@ -592,16 +597,25 @@ def os_vincular(db,chamado_id,os_id):
         raise HTTPException(409,"Chamado nao esta disponivel para vinculacao")
     if db.execute("SELECT 1 FROM pcm.os_chamado WHERE chamado_id=%s",(chamado_id,)).fetchone():
         raise HTTPException(409,"Chamado ja vinculado")
-    o=db.execute("SELECT setor_id,equipamento_id FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
+    o=db.execute("SELECT setor_id,equipamento_id,criado_em,criado_por FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
     if c["setor_id"]!=o["setor_id"] or (c["equipamento_id"] is not None and c["equipamento_id"]!=o["equipamento_id"]):
         raise HTTPException(409,"Setor ou equipamento do chamado difere da OS")
     db.execute("INSERT INTO pcm.os_chamado(chamado_id,os_id) VALUES (%s,%s)",(chamado_id,os_id))
     db.execute("UPDATE pcm.chamado SET status='VINCULADO',motivo=NULL WHERE id=%s",(chamado_id,))
+    db.execute("""
+        INSERT INTO pcm.chamado_observacao(chamado_id,usuario_id,usuario_nome,observacao,criado_em,os_origem_id,tipo)
+        SELECT %s,o.criado_por,u.nome,'OS #'||o.id||' aberta em '||
+           to_char(o.criado_em AT TIME ZONE 'America/Sao_Paulo','DD/MM/YYYY HH24:MI:SS'),
+           o.criado_em,o.id,'OS_ABERTURA'
+        FROM pcm.ordem_servico o JOIN pcm.usuario u ON u.id=o.criado_por WHERE o.id=%s
+        ON CONFLICT DO NOTHING
+    """,(chamado_id,os_id))
+    os_evento(db,os_id,user,"VINCULO","Chamado #"+str(chamado_id)+" vinculado.")
 
 @router.get("/os/responsaveis")
 def os_responsaveis(user=Depends(planejador_pcm)):
     with connect() as db:
-        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil IN ('GESTOR','LIDER','TECNICO') ORDER BY nome").fetchall()
+        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil IN ('LIDER','TECNICO') ORDER BY nome").fetchall()
 
 @router.get("/os")
 def listar_os(response:Response,user=Depends(equipe_pcm)):
@@ -616,7 +630,7 @@ def listar_os(response:Response,user=Depends(equipe_pcm)):
             JOIN pcm.setor s ON s.id=o.setor_id
             LEFT JOIN pcm.equipamento e ON e.id=o.equipamento_id
             LEFT JOIN LATERAL (
-                SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome) ORDER BY u.nome) AS responsaveis
+                SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome,'papel',x.papel,'ativo',u.ativo,'perfil',u.perfil) ORDER BY u.nome) AS responsaveis
                 FROM pcm.os_responsavel x JOIN pcm.usuario u ON u.id=x.usuario_id WHERE x.os_id=o.id
             ) r ON true
             LEFT JOIN LATERAL (
@@ -626,10 +640,10 @@ def listar_os(response:Response,user=Depends(equipe_pcm)):
                 SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL) AS respondidos
                 FROM pcm.os_checklist_item WHERE os_id=o.id
             ) k ON true
-            WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s)
+            WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel=%s)
             ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
                      o.previsto_fim NULLS LAST,o.id DESC
-        """,(user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchall()
+        """,(user["perfil"]=="GESTOR",user["id"],user["perfil"])).fetchall()
 
 @router.post("/os",status_code=201)
 def criar_os(body:OSNova,user=Depends(gestor)):
@@ -642,7 +656,7 @@ def criar_os(body:OSNova,user=Depends(gestor)):
         """,(*dados,user["id"],user["id"])).fetchone()
         os_salvar_responsaveis(db,row["id"],ids)
         if body.chamado_id is not None:
-            os_vincular(db,body.chamado_id,row["id"])
+            os_vincular(db,body.chamado_id,row["id"],user)
         return row
 
 @router.put("/os/{os_id}")
@@ -653,6 +667,9 @@ def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
         if old["status"]=="AGUARDANDO_VALIDACAO":
             raise HTTPException(409,"Retorne a OS para execucao antes de editar")
         dados,ids=os_dados(db,body)
+        anteriores=os_atribuicoes(db,os_id)
+        if user["perfil"]=="LIDER" and {i for i,p in ids if p=="LIDER"}!={i for i,p in anteriores if p=="LIDER"}:
+            raise HTTPException(403,"Somente o gestor pode alterar os lideres da OS")
         if db.execute("SELECT 1 FROM pcm.os_chamado x JOIN pcm.chamado c ON c.id=x.chamado_id WHERE x.os_id=%s AND (c.setor_id<>%s OR (c.equipamento_id IS NOT NULL AND c.equipamento_id IS DISTINCT FROM %s::bigint)) LIMIT 1",(os_id,body.setor_id,body.equipamento_id)).fetchone():
             raise HTTPException(409,"Nao altere setor ou equipamento de uma OS com chamado incompatível")
         if old["status"]=="PROGRAMADA" and not (body.previsto_inicio and body.previsto_fim):
@@ -662,6 +679,8 @@ def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
              local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,atualizado_por=%s WHERE id=%s
         """,(*dados,user["id"],os_id))
         os_salvar_responsaveis(db,os_id,ids)
+        novo=db.execute("SELECT * FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
+        os_auditar_edicao(db,os_id,user,old,novo,anteriores,ids,"EDICAO")
     return {"id":os_id}
 
 @router.patch("/os/{os_id}/status")
@@ -700,7 +719,8 @@ def mover_os(os_id:int,body:OSStatusBody,user=Depends(equipe_pcm)):
               observacao_validacao=CASE WHEN %s IN ('FINALIZADA','CANCELADA') OR (%s='AGUARDANDO_VALIDACAO' AND %s='EM_EXECUCAO') THEN %s ELSE observacao_validacao END
             WHERE id=%s
         """,(novo,user["id"],novo,novo,novo,novo,obs,novo,atual,novo,obs,os_id))
-        # Preserva justificativas de transicoes nos chamados vinculados? Nao altera chamados.
+        if obs:
+            os_evento(db,os_id,user,"STATUS",atual+" → "+novo+": "+obs)
     return {"id":os_id,"status":novo}
 
 @router.patch("/os/{os_id}/programacao")
@@ -715,6 +735,8 @@ def os_programacao(os_id:int,body:OSPrazoBody,user=Depends(planejador_pcm)):
             raise HTTPException(422,"OS programada exige inicio e termino previstos")
         db.execute("UPDATE pcm.ordem_servico SET previsto_inicio=%s,previsto_fim=%s,atualizado_por=%s WHERE id=%s",
                    (body.previsto_inicio,body.previsto_fim,user["id"],os_id))
+        novo=db.execute("SELECT * FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
+        os_auditar_edicao(db,os_id,user,old,novo,[],[],"PROGRAMACAO")
     return {"id":os_id}
 
 @router.post("/chamados/{chamado_id}/vincular-os")
@@ -724,7 +746,7 @@ def vincular_os_existente(chamado_id:int,body:OSVinculoBody,user=Depends(gestor)
         os_editar_aberta(row)
         if row["status"]=="AGUARDANDO_VALIDACAO":
             raise HTTPException(409,"OS aguardando validacao")
-        os_vincular(db,chamado_id,body.os_id)
+        os_vincular(db,chamado_id,body.os_id,user)
     return {"id":body.os_id}
 
 @router.get("/os/{os_id}/historico")
@@ -782,6 +804,84 @@ def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(equ
         if not row:
             raise HTTPException(404,"Atividade nao encontrada")
         return row
+
+
+# Historico de OS: dados internos e compartilhamento explicito.
+def os_evento(db,os_id,user,tipo,texto,compartilhado=False):
+    return db.execute("""
+        INSERT INTO pcm.os_evento(os_id,usuario_id,usuario_nome,tipo,texto,compartilhado)
+        VALUES (%s,%s,%s,%s,%s,%s) RETURNING id,criado_em
+    """,(os_id,user["id"],user["nome"],tipo,texto,compartilhado)).fetchone()
+
+def os_atribuicoes(db,os_id):
+    return [(r["usuario_id"],r["papel"]) for r in db.execute("SELECT usuario_id,papel FROM pcm.os_responsavel WHERE os_id=%s",(os_id,)).fetchall()]
+
+def os_auditar_edicao(db,os_id,user,old,new,antes,depois,tipo):
+    labels={"titulo":"Titulo","descricao":"Descricao","equipamento_id":"Equipamento","setor_id":"Setor","local_descricao":"Local",
+            "natureza":"Natureza","especialidade":"Especialidade","prioridade":"Prioridade","previsto_inicio":"Inicio previsto","previsto_fim":"Termino previsto"}
+    def fmt(v):
+        return str(v) if v is not None else "(vazio)"
+    def nome_ref(campo,v):
+        if v is None:return "(vazio)"
+        if campo=="equipamento_id":
+            r=db.execute("SELECT nome FROM pcm.equipamento WHERE id=%s",(v,)).fetchone()
+        else:
+            r=db.execute("SELECT nome FROM pcm.setor WHERE id=%s",(v,)).fetchone()
+        return r["nome"] if r else fmt(v)
+    dif=[]
+    for campo,label in labels.items():
+        if old[campo]!=new[campo]:
+            a,b=old[campo],new[campo]
+            if campo in ("equipamento_id","setor_id"):
+                a,b=nome_ref(campo,a),nome_ref(campo,b)
+            dif.append(label+": "+fmt(a)+" → "+fmt(b))
+    for papel,label in (("LIDER","Lideres"),("TECNICO","Tecnicos"),("GESTOR","Gestores (atribuicao antiga)"),("LEGADO","Atribuicoes antigas")):
+        a={i for i,p in antes if p==papel};b={i for i,p in depois if p==papel}
+        if a!=b:
+            def nomes(ids):
+                if not ids:return "(nenhum)"
+                return ", ".join(x["nome"] for x in db.execute("SELECT nome FROM pcm.usuario WHERE id=ANY(%s::bigint[]) ORDER BY nome,id",(list(ids),)).fetchall())
+            dif.append(label+": "+nomes(a)+" → "+nomes(b))
+    os_evento(db,os_id,user,tipo,"\n".join(dif) if dif else "Registro salvo sem alteracao de campos.")
+
+class OSObservacaoBody(BaseModel):
+    observacao:str=Field(min_length=1,max_length=10000)
+    compartilhar:bool=False
+
+@router.get("/os/{os_id}/eventos")
+def os_eventos(os_id:int,user=Depends(equipe_pcm)):
+    with connect() as db:
+        os_acesso(db,os_id,user)
+        return db.execute("SELECT id,usuario_nome,tipo,texto,compartilhado,criado_em FROM pcm.os_evento WHERE os_id=%s ORDER BY criado_em DESC,id DESC",(os_id,)).fetchall()
+
+@router.get("/os/{os_id}/historico-chamados")
+def os_historico_chamados(os_id:int,user=Depends(equipe_pcm)):
+    with connect() as db:
+        os_acesso(db,os_id,user)
+        return db.execute("""
+            SELECT c.id AS chamado_id,c.descricao,c.criado_em,u.nome AS solicitante,
+                COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'usuario_nome',a.usuario_nome,'observacao',a.observacao,'criado_em',a.criado_em,'tipo',a.tipo) ORDER BY a.criado_em DESC,a.id DESC)
+                          FROM pcm.chamado_observacao a WHERE a.chamado_id=c.id),'[]'::jsonb) AS observacoes
+            FROM pcm.os_chamado v JOIN pcm.chamado c ON c.id=v.chamado_id
+            JOIN pcm.usuario u ON u.id=c.solicitante_id WHERE v.os_id=%s ORDER BY c.id
+        """,(os_id,)).fetchall()
+
+@router.post("/os/{os_id}/observacoes",status_code=201)
+def os_nova_observacao(os_id:int,body:OSObservacaoBody,user=Depends(equipe_pcm)):
+    obs=body.observacao.strip()
+    if not obs:raise HTTPException(422,"Informe uma observacao")
+    with connect() as db:
+        os_acesso(db,os_id,user,True)
+        if body.compartilhar and not db.execute("SELECT 1 FROM pcm.os_chamado WHERE os_id=%s",(os_id,)).fetchone():
+            raise HTTPException(409,"OS sem chamado vinculado")
+        ev=os_evento(db,os_id,user,"OBSERVACAO",obs,body.compartilhar)
+        if body.compartilhar:
+            db.execute("""
+                INSERT INTO pcm.chamado_observacao(chamado_id,usuario_id,usuario_nome,observacao,criado_em,os_origem_id,tipo)
+                SELECT chamado_id,%s,%s,%s,%s,%s,'OS_OBSERVACAO'
+                FROM pcm.os_chamado WHERE os_id=%s
+            """,(user["id"],user["nome"],"OS #"+str(os_id)+": "+obs,ev["criado_em"],os_id,os_id))
+        return ev
 
 def setup():
     if CONFIG.exists():
