@@ -31,6 +31,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 @media screen and (max-width:700px){
  body{font-size:14px;line-height:1.4}header{display:flex;flex-wrap:nowrap;gap:7px;padding:6px 8px;min-height:49px;align-items:center}header .header-title{display:none}.brand-pair{order:0;padding:3px 5px;gap:4px;border-radius:5px;max-width:49%;min-width:0}.brand-pair .brand-rf{width:clamp(61px,22vw,105px);height:auto}.brand-pair .brand-pstec{width:clamp(42px,15vw,67px);height:auto;max-height:29px}.brand-divider{height:20px;flex-shrink:0}.bar{order:0;margin-left:auto;gap:6px;min-width:0}.bar .user-identity{min-width:0}.bar .user-identity #userName{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}.user-identity #userProfile{font-size:10px;margin-top:2px}.bar #logout{padding:5px 8px;font-size:12px;min-height:34px}main{padding:8px 6px}.box{padding:10px;border-radius:9px}h1{font-size:20px;margin:0 0 3px}.eyebrow{display:none}button,.secondary{padding:7px 10px;font-size:13px;min-height:36px}.toolbar{gap:6px}label{margin:9px 0 4px;font-size:13px}input,select,textarea{font-size:16px;padding:7px 9px;min-height:38px;border-radius:6px}input[type=checkbox],input[type=radio]{min-height:0;min-width:16px;width:16px;height:16px}textarea{min-height:75px}.form-grid{grid-template-columns:minmax(0,1fr);gap:3px}.actions{gap:6px;margin-top:8px}.feedback{min-height:0;margin:6px 0;font-size:12px}.grid{margin-top:10px;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}.module{padding:9px;min-height:50px}.module small{font-size:11px}#chamadosView>.actions{margin-top:8px}#chForm{padding:8px;margin:8px 0}#chForm h2{font-size:16px}#chForm .toolbar{flex-wrap:nowrap}#chForm .toolbar button{white-space:nowrap}#chForm label{margin-top:7px}#chForm .check-row{display:grid;grid-template-columns:1fr;gap:3px}#chForm .check-row label{margin:2px 0;font-size:13px;min-height:27px}.ch-card{padding:8px;margin:7px 0;border-radius:6px}.ch-card .toolbar{align-items:flex-start}.ch-card .toolbar strong{font-size:14px;flex:1;min-width:0}.ch-card .ch-state{font-size:11px;max-width:48%;padding:4px 6px}.ch-meta{font-size:12px;margin:3px 0}.ch-desc{margin:6px 0}.ch-card .actions{margin-top:5px;gap:5px}.ch-card button{font-size:12px;padding:5px 8px;min-height:32px}.history-open{margin-top:6px}.ch-history{padding:8px;margin-top:8px}.ch-history .note{padding:7px 8px;margin:5px 0}.ch-quick{gap:4px;margin:7px 0}.ch-quick-btn{font-size:11px;padding:5px 7px;min-height:32px}.ch-alert{font-size:12px}#chamadosView>.form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}#chamadosView>.form-grid input,#chamadosView>.form-grid select{width:100%;min-width:0}#osView{padding:9px}.os-dhead{padding:9px 10px}.os-dhead h2{font-size:17px}.os-dbody{padding:9px 10px}.os-dialog{max-height:94dvh}.os-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.os-filters{gap:6px}.cad-tabs{margin-top:8px}.cad-toolbar{margin:5px 0}.cad-form{padding:9px}.login{margin:3vh auto;padding:15px}
 }
+.os-execute-btn{background:#15803d;color:white;font-weight:750;padding:8px 12px;font-size:13px}.os-card .os-execute-btn{width:100%;margin-top:9px}.os-cal-day .os-execute-btn{width:100%;font-size:11px;padding:4px;margin:2px 0 5px;min-height:0}.os-execute-btn:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -444,6 +445,8 @@ async function osLoad(){osMsg('Carregando...');try{osRows=await request('/os');o
 function osSetTab(tab){osTab=tab;const kan=tab==='kanban';$('osClosed').checked=kan;$('osKanbanTab').setAttribute('aria-selected',String(kan));$('osCalendarTab').setAttribute('aria-selected',String(!kan));$('osBoard').hidden=!kan;$('osCalendar').hidden=kan;osRender();}
 function osRender(){if(osTab==='kanban')osRenderBoard();else osRenderCalendar();}
 function osEl(parent,tag,txt,cls=''){const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
+function osCanExecute(o){return currentUser?.perfil==='TECNICO'&&o.status==='PROGRAMADA'&&osAllowed(o).includes('EM_EXECUCAO');}
+function osExecuteButton(parent,o,inDialog=false){if(!osCanExecute(o))return;const b=osEl(parent,'button','Executar','os-execute-btn');b.type='button';b.onclick=async e=>{e.stopPropagation();if(b.disabled)return;b.disabled=true;try{await osMove(o,'EM_EXECUCAO',inDialog);}finally{b.disabled=false;}};}
 function osCard(body,o){
  const card=osEl(body,'article',null,'os-card');card.draggable=osAllowed(o).length>0;card.dataset.os=String(o.id);
  const top=osEl(card,'div',null,'os-card-top');osEl(top,'strong','#'+o.id);const pri=osEl(top,'span',o.prioridade,'os-prio');pri.dataset.priority=o.prioridade;
@@ -453,7 +456,7 @@ function osCard(body,o){
  if(o.previsto_fim){const overdue=!osClosed(o)&&new Date(o.previsto_fim)<new Date();osEl(card,'div','Prazo: '+osDate(o.previsto_fim),'os-meta'+(overdue?' os-overdue':''));}
  if(o.checklist_total){osEl(card,'div','Checklist: '+o.checklist_respondidos+'/'+o.checklist_total,'os-meta');const bar=osEl(card,'div',null,'os-progress');osEl(bar,'div').style.width=(100*o.checklist_respondidos/o.checklist_total)+'%';}
  if(o.chamados.length)osEl(card,'div','Chamado(s): '+o.chamados.map(x=>'#'+x).join(', '),'os-meta');
- const open=osEl(card,'button','Abrir OS','os-open-btn');open.type='button';open.onclick=()=>osOpen(o.id);
+ osExecuteButton(card,o);const open=osEl(card,'button','Abrir OS','os-open-btn');open.type='button';open.onclick=()=>osOpen(o.id);
  card.ondragstart=e=>{osDragId=o.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(o.id));};
  card.ondragend=()=>{osDragId=null;document.querySelectorAll('.os-col.over,.os-cal-day.over').forEach(el=>el.classList.remove('over'));};
 }
@@ -477,7 +480,7 @@ function osRenderCalendar(){
  const first=new Date(y,m,1);const count=Math.ceil((first.getDay()+new Date(y,m+1,0).getDate())/7)*7;const rows=osFiltered();
  for(let i=0;i<count;i++){const day=new Date(y,m,1-first.getDay()+i),key=osLocalDay(day);const cell=osEl(g,'div',null,'os-cal-day'+(day.getMonth()!==m?' out':'')+(key===osLocalDay(new Date())?' today':''));osEl(cell,'strong',day.getDate());
    for(const o of rows.filter(o=>{if(!o.previsto_inicio&&!o.previsto_fim)return false;const a=osLocalDay(new Date(o.previsto_inicio||o.previsto_fim)),b=osLocalDay(new Date(o.previsto_fim||o.previsto_inicio));return key>=a&&key<=b;})){
-     const b=osEl(cell,'button','#'+o.id+' '+o.titulo,'os-cal-event');b.type='button';b.style.setProperty('--col',osColors[o.status]);b.onclick=()=>osOpen(o.id);
+     const b=osEl(cell,'button','#'+o.id+' '+o.titulo,'os-cal-event');b.type='button';b.style.setProperty('--col',osColors[o.status]);b.onclick=()=>osOpen(o.id);osExecuteButton(cell,o);
      b.draggable=osCanPlan()&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'&&!!o.previsto_inicio;
      b.ondragstart=e=>{osDragId=o.id;e.dataTransfer.setData('text/plain',String(o.id));};b.ondragend=()=>{osDragId=null;document.querySelectorAll('.os-cal-day.over').forEach(x=>x.classList.remove('over'));};
    }
@@ -532,6 +535,7 @@ async function osOpen(id){
  osEl(box,'h3','Descrição');osEl(box,'div',o.descricao,'ch-desc');if(o.conclusao_tecnica){osEl(box,'h3','Conclusão técnica');osEl(box,'div',o.conclusao_tecnica,'ch-desc');}if(o.observacao_validacao){osEl(box,'h3','Validação / motivo');osEl(box,'div',o.observacao_validacao,'ch-desc');}
  const actions=osEl(box,'div',null,'actions');
  if(hasPerm('os_editar')&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const edit=osEl(actions,'button','Editar OS','secondary');edit.type='button';edit.onclick=()=>osEditForm(o);}
+ osExecuteButton(actions,o,true);
  const allowed=osAllowed(o);if(allowed.length){const select=osEl(actions,'select');select.style.width='auto';select.append(new Option('Alterar status',''));for(const st of allowed)select.append(new Option(osStatusLabels[st],st));const move=osEl(actions,'button','Mover');move.type='button';move.onclick=()=>{if(select.value)osMove(o,select.value,true);};}
  osEl(box,'h3','Checklist');
  const itemLabels={EXECUTADA:'Executada',NAO_EXECUTADA:'Não executada',NAO_APLICAVEL:'Não aplicável'};
