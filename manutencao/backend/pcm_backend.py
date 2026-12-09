@@ -6,7 +6,10 @@ import hmac
 import json
 import secrets
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date, time, timedelta
+import asyncio
+import calendar
+import logging
 
 import psycopg
 from psycopg.rows import dict_row
@@ -71,7 +74,7 @@ def gestor(user=Depends(authenticated)):
     return user
 
 
-PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]]]
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]],["modelos_ver","Modelos de checklist","Visualizar modelos",["LIDER"]],["modelos_editar","Modelos de checklist","Criar e versionar modelos",["LIDER"]],["modelos_aplicar","Modelos de checklist","Aplicar modelo à OS",["LIDER"]],["preventivas_ver","Manutenção preventiva","Visualizar planos e histórico",["LIDER"]],["preventivas_editar","Manutenção preventiva","Cadastrar e editar planos",["LIDER"]],["preventivas_gerar","Manutenção preventiva","Gerar OS preventivas vencidas e próximas",["LIDER"]]]
 PERMISSAO_IDS={p[0] for p in PERMISSOES}
 PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
 
@@ -135,7 +138,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.8.3"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -295,7 +298,7 @@ class SetorBody(BaseModel):
 
 @router.get("/setores")
 def setores(user=Depends(authenticated)):
-    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar")):
+    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar","modelos_ver","modelos_editar","preventivas_ver","preventivas_editar")):
         raise HTTPException(403,"Cadastro indisponivel")
     with connect() as db:
         return db.execute("SELECT id,nome,ativo FROM pcm.setor WHERE ativo OR %s ORDER BY nome",(pode(user,"setor_editar"),)).fetchall()
@@ -341,7 +344,7 @@ class EquipamentoBody(BaseModel):
 
 @router.get("/equipamentos")
 def equipamentos(user=Depends(authenticated)):
-    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar")):
+    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar","modelos_ver","modelos_editar","preventivas_ver","preventivas_editar")):
         raise HTTPException(403,"Cadastro indisponivel")
     with connect() as db:
         if not pode(user,"equip_ver"):
@@ -597,6 +600,7 @@ class OSBody(BaseModel):
 
 class OSNova(OSBody):
     chamado_id:int|None=None
+    modelo_id:int|None=None
 
 class OSStatusBody(BaseModel):
     status:StatusOS
@@ -758,6 +762,10 @@ def criar_os(body:OSNova,user=Depends(authenticated)):
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
         """,(*dados,user["id"],user["id"])).fetchone()
         os_salvar_responsaveis(db,row["id"],ids)
+        if body.modelo_id is not None:
+            exigir(user,"modelos_aplicar")
+            exigir(user,"os_checklist_criar")
+            aplicar_modelo(db,row["id"],body.modelo_id,user,body.setor_id,body.equipamento_id,body.natureza)
         if body.chamado_id is not None:
             os_vincular(db,body.chamado_id,row["id"],user)
         return row
@@ -1039,6 +1047,306 @@ def os_nova_observacao(os_id:int,body:OSObservacaoBody,user=Depends(authenticate
                 FROM pcm.os_chamado WHERE os_id=%s
             """,(user["id"],user["nome"],obs,ev["criado_em"],os_id,os_id))
         return ev
+
+
+# Modelos versionados e manutencao preventiva
+class ModeloBody(BaseModel):
+    nome:str=Field(min_length=1,max_length=200)
+    setor_id:int|None=None
+    equipamento_id:int|None=None
+    natureza:NaturezaOS|None=None
+    itens:list[OSItemBody]=Field(min_length=1,max_length=300)
+
+class ModeloAtivoBody(BaseModel):
+    ativo:bool
+
+class ModeloAplicarBody(BaseModel):
+    modelo_id:int
+
+def validar_escopo(db,setor_id,equipamento_id):
+    if setor_id is not None and not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s AND ativo",(setor_id,)).fetchone():
+        raise HTTPException(422,"Selecione um setor ativo")
+    if equipamento_id is not None:
+        e=db.execute("SELECT setor_id FROM pcm.equipamento WHERE id=%s AND ativo",(equipamento_id,)).fetchone()
+        if not e:
+            raise HTTPException(422,"Selecione um equipamento ativo")
+        if setor_id is not None and e["setor_id"] is not None and e["setor_id"]!=setor_id:
+            raise HTTPException(422,"Equipamento pertence a outro setor")
+
+def modelo_dados(db,mid,lock=False):
+    m=db.execute("SELECT * FROM pcm.checklist_modelo WHERE id=%s"+(" FOR UPDATE" if lock else ""),(mid,)).fetchone()
+    if not m:raise HTTPException(404,"Modelo nao encontrado")
+    return m
+
+def modelo_compativel(m,setor,equip,natureza):
+    return all(m[k] is None or m[k]==v for k,v in (("setor_id",setor),("equipamento_id",equip),("natureza",natureza)))
+
+def aplicar_modelo(db,os_id,mid,user,setor,equip,natureza,fixado=False):
+    m=modelo_dados(db,mid,True)
+    if (not m["ativo"] and not fixado) or not modelo_compativel(m,setor,equip,natureza):
+        raise HTTPException(422,"Modelo inativo ou incompatível com a OS")
+    if db.execute("""SELECT 1 FROM pcm.os_checklist_modelo a JOIN pcm.checklist_modelo x ON x.id=a.modelo_id
+                     WHERE a.os_id=%s AND x.familia_id=%s""",(os_id,m["familia_id"])).fetchone():
+        raise HTTPException(409,"Uma versao deste modelo ja foi aplicada")
+    db.execute("INSERT INTO pcm.os_checklist_modelo(os_id,modelo_id,aplicado_por) VALUES (%s,%s,%s)",(os_id,mid,user["id"]))
+    total=db.execute("""
+        INSERT INTO pcm.os_checklist_item(os_id,modelo_item_id,ordem,descricao,tipo,obrigatorio)
+        SELECT %s,i.id,b.base+row_number() OVER(ORDER BY i.ordem,i.id),i.descricao,i.tipo,i.obrigatorio
+        FROM pcm.checklist_modelo_item i CROSS JOIN
+          (SELECT COALESCE(max(ordem),0) AS base FROM pcm.os_checklist_item WHERE os_id=%s) b
+        WHERE i.modelo_id=%s
+    """,(os_id,os_id,mid)).rowcount
+    if not total:raise HTTPException(422,"Modelo sem atividades")
+    os_evento(db,os_id,user,"EDICAO",f"Modelo aplicado: {m['nome']} v{m['versao']} ({total} atividades)")
+    return total
+
+@router.get("/modelos")
+def modelos(user=Depends(authenticated)):
+    if not any(pode(user,k) for k in ("modelos_ver","modelos_aplicar","preventivas_ver","preventivas_editar")):
+        raise HTTPException(403,"Sem acesso aos modelos")
+    with connect() as db:
+        return db.execute("""
+            SELECT m.*,s.nome AS setor,e.nome AS equipamento,
+                COALESCE(i.itens,'[]'::jsonb) AS itens
+            FROM pcm.checklist_modelo m LEFT JOIN pcm.setor s ON s.id=m.setor_id
+            LEFT JOIN pcm.equipamento e ON e.id=m.equipamento_id
+            LEFT JOIN LATERAL (
+                SELECT jsonb_agg(jsonb_build_object('descricao',descricao,'obrigatorio',obrigatorio,'tipo',tipo) ORDER BY ordem,id) AS itens
+                FROM pcm.checklist_modelo_item WHERE modelo_id=m.id
+            ) i ON true
+            WHERE %s OR m.ativo
+            ORDER BY m.nome,m.versao DESC,m.id DESC
+        """,(pode(user,"modelos_ver") or pode(user,"preventivas_ver") or pode(user,"preventivas_editar"),)).fetchall()
+
+def salvar_modelo(db,body,user,anterior=None):
+    nome=body.nome.strip()
+    if not nome or any(not x.descricao.strip() for x in body.itens):
+        raise HTTPException(422,"Informe nome e atividades")
+    validar_escopo(db,body.setor_id,body.equipamento_id)
+    familia=anterior["familia_id"] if anterior else None
+    versao=anterior["versao"]+1 if anterior else 1
+    if anterior:
+        db.execute("SELECT id FROM pcm.checklist_modelo WHERE id=%s FOR UPDATE",(familia,)).fetchone()
+        last=db.execute("SELECT max(versao) AS v FROM pcm.checklist_modelo WHERE familia_id=%s",(familia,)).fetchone()["v"]
+        if anterior["versao"]!=last:raise HTTPException(409,"Edite a versao mais recente")
+        db.execute("UPDATE pcm.checklist_modelo SET ativo=false WHERE familia_id=%s AND ativo",(familia,))
+    row=db.execute("""
+        INSERT INTO pcm.checklist_modelo(nome,setor_id,equipamento_id,natureza,versao,familia_id,criado_por)
+        VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id,versao
+    """,(nome,body.setor_id,body.equipamento_id,body.natureza,versao,familia,user["id"])).fetchone()
+    if familia is None:db.execute("UPDATE pcm.checklist_modelo SET familia_id=id WHERE id=%s",(row["id"],))
+    with db.cursor() as cur:
+        cur.executemany("INSERT INTO pcm.checklist_modelo_item(modelo_id,ordem,descricao,tipo,obrigatorio) VALUES (%s,%s,%s,'CONFIRMACAO',%s)",
+                        [(row["id"],i+1,x.descricao.strip(),x.obrigatorio) for i,x in enumerate(body.itens)])
+    return row
+
+@router.post("/modelos",status_code=201)
+def criar_modelo(body:ModeloBody,user=Depends(authenticated)):
+    exigir(user,"modelos_ver");exigir(user,"modelos_editar")
+    with connect() as db:return salvar_modelo(db,body,user)
+
+@router.put("/modelos/{mid}")
+def versionar_modelo(mid:int,body:ModeloBody,user=Depends(authenticated)):
+    exigir(user,"modelos_ver");exigir(user,"modelos_editar")
+    with connect() as db:return salvar_modelo(db,body,user,modelo_dados(db,mid))
+
+@router.patch("/modelos/{mid}/ativo")
+def ativar_modelo(mid:int,body:ModeloAtivoBody,user=Depends(authenticated)):
+    exigir(user,"modelos_ver");exigir(user,"modelos_editar")
+    with connect() as db:
+        m=modelo_dados(db,mid)
+        db.execute("SELECT id FROM pcm.checklist_modelo WHERE id=%s FOR UPDATE",(m["familia_id"],)).fetchone()
+        if db.execute("SELECT 1 FROM pcm.checklist_modelo WHERE familia_id=%s AND versao>%s",(m["familia_id"],m["versao"])).fetchone():
+            raise HTTPException(409,"Somente a versao mais recente pode ser ativada ou desativada")
+        db.execute("UPDATE pcm.checklist_modelo SET ativo=%s WHERE id=%s",(body.ativo,mid))
+    return {"id":mid,"ativo":body.ativo}
+
+@router.post("/os/{os_id}/modelo")
+def os_modelo(os_id:int,body:ModeloAplicarBody,user=Depends(authenticated)):
+    exigir_os(user,"modelos_aplicar");exigir(user,"os_checklist_criar")
+    with connect() as db:
+        o=os_acesso(db,os_id,user,True);os_editar_aberta(o)
+        if o["status"]=="AGUARDANDO_VALIDACAO":raise HTTPException(409,"OS aguardando validacao")
+        total=aplicar_modelo(db,os_id,body.modelo_id,user,o["setor_id"],o["equipamento_id"],o["natureza"])
+        return {"total":total}
+
+class PreventivaBody(BaseModel):
+    nome:str=Field(min_length=1,max_length=200)
+    descricao:str=Field(default="",max_length=10000)
+    setor_id:int
+    equipamento_id:int|None=None
+    modelo_id:int
+    prioridade:PrioridadeOS="MEDIA"
+    intervalo:int=Field(ge=1,le=3650)
+    unidade:Literal["DIAS","SEMANAS","MESES","ANOS"]
+    proxima_data:date
+    horario:time=time(8,0)
+    duracao_min:int=Field(default=60,ge=1,le=10080)
+    antecedencia:int=Field(default=7,ge=0,le=365)
+    tecnicos:list[int]=Field(default_factory=list,max_length=100)
+    ativo:bool=True
+
+def preventiva_tecnicos(db,pid):
+    return db.execute("""SELECT u.id,u.nome,u.ativo,u.perfil FROM pcm.preventiva_tecnico t
+                         JOIN pcm.usuario u ON u.id=t.usuario_id WHERE t.plano_id=%s ORDER BY u.nome""",(pid,)).fetchall()
+
+def preventiva_validar(db,body,old=None):
+    if not body.nome.strip():raise HTTPException(422,"Informe o nome do plano")
+    if body.horario.tzinfo is not None:raise HTTPException(422,"Informe horario local")
+    validar_escopo(db,body.setor_id,body.equipamento_id)
+    m=modelo_dados(db,body.modelo_id)
+    if (not m["ativo"] and (not old or old["modelo_id"]!=body.modelo_id)) or not modelo_compativel(m,body.setor_id,body.equipamento_id,"PREVENTIVA"):
+        raise HTTPException(422,"Modelo inativo ou incompatível com a preventiva")
+    if not db.execute("SELECT 1 FROM pcm.checklist_modelo_item WHERE modelo_id=%s LIMIT 1",(m["id"],)).fetchone():
+        raise HTTPException(422,"Modelo sem atividades")
+    ids=sorted(set(body.tecnicos))
+    if ids and len(db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil='TECNICO'",(ids,)).fetchall())!=len(ids):
+        raise HTTPException(422,"Selecione tecnicos ativos")
+    return ids
+
+@router.get("/preventivas")
+def preventivas(user=Depends(authenticated)):
+    exigir(user,"preventivas_ver")
+    with connect() as db:
+        return db.execute("""
+            SELECT p.*,s.nome AS setor,e.nome AS equipamento,m.nome AS modelo,m.versao AS modelo_versao,m.ativo AS modelo_ativo,
+              COALESCE(t.tecnicos,'[]'::jsonb) AS tecnicos,
+              COALESCE(h.total,0) AS total,COALESCE(h.finalizadas,0) AS finalizadas,COALESCE(h.no_prazo,0) AS no_prazo,
+              COALESCE(h.vencidas,0) AS vencidas,COALESCE(h.canceladas,0) AS canceladas
+            FROM pcm.preventiva_plano p JOIN pcm.setor s ON s.id=p.setor_id
+            LEFT JOIN pcm.equipamento e ON e.id=p.equipamento_id
+            JOIN pcm.checklist_modelo m ON m.id=p.modelo_id
+            LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome,'ativo',u.ativo,'perfil',u.perfil) ORDER BY u.nome) AS tecnicos
+              FROM pcm.preventiva_tecnico t JOIN pcm.usuario u ON u.id=t.usuario_id WHERE t.plano_id=p.id)t ON true
+            LEFT JOIN LATERAL(SELECT count(*) AS total,count(*) FILTER(WHERE o.status='FINALIZADA') AS finalizadas,
+              count(*) FILTER(WHERE o.status='FINALIZADA' AND o.fim_real<=o.previsto_fim) AS no_prazo,
+              count(*) FILTER(WHERE o.status NOT IN ('FINALIZADA','CANCELADA') AND o.previsto_fim<now()) AS vencidas,
+              count(*) FILTER(WHERE o.status='CANCELADA') AS canceladas
+              FROM pcm.preventiva_ocorrencia x JOIN pcm.ordem_servico o ON o.id=x.os_id WHERE x.plano_id=p.id)h ON true
+            ORDER BY p.ativo DESC,p.proxima_data,p.nome
+        """).fetchall()
+
+def preventiva_salvar(db,body,user,pid=None):
+    old=None
+    if pid is not None:
+        old=db.execute("SELECT * FROM pcm.preventiva_plano WHERE id=%s FOR UPDATE",(pid,)).fetchone()
+        if not old:raise HTTPException(404,"Plano nao encontrado")
+    ids=preventiva_validar(db,body,old)
+    reset=not old or any(old[k]!=getattr(body,k) for k in ("intervalo","unidade","proxima_data"))
+    base=body.proxima_data if reset else old["data_base"]
+    values=(body.nome.strip(),body.descricao.strip(),body.setor_id,body.equipamento_id,body.modelo_id,body.prioridade,body.intervalo,body.unidade,base,body.proxima_data,body.horario,body.duracao_min,body.antecedencia,body.ativo)
+    if old:
+        db.execute("""UPDATE pcm.preventiva_plano SET nome=%s,descricao=%s,setor_id=%s,equipamento_id=%s,modelo_id=%s,prioridade=%s,
+          intervalo=%s,unidade=%s,data_base=%s,proxima_data=%s,horario=%s,duracao_min=%s,antecedencia=%s,ativo=%s,
+          atualizado_por=%s,atualizado_em=now(),ultimo_erro=NULL WHERE id=%s""",(*values,user["id"],pid))
+    else:
+        pid=db.execute("""INSERT INTO pcm.preventiva_plano(nome,descricao,setor_id,equipamento_id,modelo_id,prioridade,intervalo,unidade,
+          data_base,proxima_data,horario,duracao_min,antecedencia,ativo,criado_por,atualizado_por)
+          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",(*values,user["id"],user["id"])).fetchone()["id"]
+    db.execute("DELETE FROM pcm.preventiva_tecnico WHERE plano_id=%s",(pid,))
+    with db.cursor() as cur:cur.executemany("INSERT INTO pcm.preventiva_tecnico(plano_id,usuario_id) VALUES (%s,%s)",[(pid,i) for i in ids])
+    db.execute("INSERT INTO pcm.preventiva_evento(plano_id,usuario_id,dados) VALUES (%s,%s,%s::jsonb)",
+               (pid,user["id"],json.dumps({"acao":"EDICAO" if old else "CRIACAO","plano":body.model_dump(mode="json")})))
+    return {"id":pid}
+
+@router.post("/preventivas",status_code=201)
+def criar_preventiva(body:PreventivaBody,user=Depends(authenticated)):
+    exigir(user,"preventivas_ver");exigir(user,"preventivas_editar")
+    with connect() as db:return preventiva_salvar(db,body,user)
+
+@router.put("/preventivas/{pid}")
+def editar_preventiva(pid:int,body:PreventivaBody,user=Depends(authenticated)):
+    exigir(user,"preventivas_ver");exigir(user,"preventivas_editar")
+    with connect() as db:return preventiva_salvar(db,body,user,pid)
+
+@router.get("/preventivas/{pid}/historico")
+def preventiva_historico(pid:int,user=Depends(authenticated)):
+    exigir(user,"preventivas_ver")
+    with connect() as db:
+        return db.execute("""SELECT x.*,o.status,o.titulo,o.previsto_inicio,o.previsto_fim,o.fim_real,o.validado_em,
+               m.nome AS modelo,m.versao AS versao
+               FROM pcm.preventiva_ocorrencia x JOIN pcm.ordem_servico o ON o.id=x.os_id
+               JOIN pcm.checklist_modelo m ON m.id=x.modelo_id WHERE x.plano_id=%s
+               ORDER BY x.data_prevista DESC""",(pid,)).fetchall()
+
+def preventiva_proxima(p):
+    d=p["proxima_data"];n=p["intervalo"]
+    if p["unidade"]=="DIAS":return d+timedelta(days=n)
+    if p["unidade"]=="SEMANAS":return d+timedelta(weeks=n)
+    month=d.year*12+d.month-1+n*(12 if p["unidade"]=="ANOS" else 1)
+    y,m=divmod(month,12);m+=1
+    return date(y,m,min(p["data_base"].day,calendar.monthrange(y,m)[1]))
+
+def preventiva_gerar(ator=None):
+    # Um lote limitado por rodada; cada ocorrencia tem transacao e chave unica.
+    result={"geradas":[],"erros":[]}
+    with connect() as db:
+        ids=[r["id"] for r in db.execute("""SELECT id FROM pcm.preventiva_plano
+          WHERE ativo AND proxima_data<= (now() AT TIME ZONE 'America/Sao_Paulo')::date+antecedencia ORDER BY proxima_data,id LIMIT 100""").fetchall()]
+    for pid in ids:
+        try:
+            with connect() as db:
+                p=db.execute("""SELECT * FROM pcm.preventiva_plano WHERE id=%s AND ativo
+                  AND proxima_data<=(now() AT TIME ZONE 'America/Sao_Paulo')::date+antecedencia FOR UPDATE SKIP LOCKED""",(pid,)).fetchone()
+                if not p:continue
+                proxima=preventiva_proxima(p)
+                if db.execute("SELECT 1 FROM pcm.preventiva_ocorrencia WHERE plano_id=%s AND data_prevista=%s",(pid,p["proxima_data"])).fetchone():
+                    db.execute("UPDATE pcm.preventiva_plano SET proxima_data=%s,ultimo_erro=NULL WHERE id=%s",(proxima,pid))
+                    continue
+                validar_escopo(db,p["setor_id"],p["equipamento_id"])
+                tech=preventiva_tecnicos(db,pid)
+                if any(not t["ativo"] or t["perfil"]!="TECNICO" for t in tech):
+                    raise HTTPException(422,"Plano possui tecnico inativo ou incompatível")
+                user=ator or db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil='GESTOR' ORDER BY id LIMIT 1").fetchone()
+                if not user:raise HTTPException(409,"Nenhum gestor ativo para registrar a geracao automatica")
+                dates=db.execute("""SELECT (%s::date+%s::time) AT TIME ZONE 'America/Sao_Paulo' AS inicio""",(p["proxima_data"],p["horario"])).fetchone()
+                start=dates["inicio"];end=start+timedelta(minutes=p["duracao_min"])
+                row=db.execute("""INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,natureza,prioridade,
+                   status,previsto_inicio,previsto_fim,criado_por,atualizado_por)
+                   VALUES (%s,%s,%s,%s,'PREVENTIVA',%s,'PROGRAMADA',%s,%s,%s,%s) RETURNING id""",
+                   (p["nome"],p["descricao"] or p["nome"],p["equipamento_id"],p["setor_id"],p["prioridade"],start,end,user["id"],user["id"])).fetchone()
+                oid=row["id"]
+                os_salvar_responsaveis(db,oid,[(t["id"],"TECNICO") for t in tech])
+                aplicar_modelo(db,oid,p["modelo_id"],user,p["setor_id"],p["equipamento_id"],"PREVENTIVA",fixado=True)
+                db.execute("INSERT INTO pcm.preventiva_ocorrencia(plano_id,data_prevista,os_id,modelo_id) VALUES (%s,%s,%s,%s)",(pid,p["proxima_data"],oid,p["modelo_id"]))
+                os_evento(db,oid,user,"EDICAO",f"Geracao {'manual' if ator else 'automatica'} do plano preventivo #{pid}, vencimento {p['proxima_data']}")
+                db.execute("UPDATE pcm.preventiva_plano SET proxima_data=%s,ultimo_erro=NULL WHERE id=%s",(proxima,pid))
+            result["geradas"].append(oid)
+        except Exception as exc:
+            msg=str(exc.detail) if isinstance(exc,HTTPException) else "Falha ao gerar OS; consulte o log da API."
+            if not isinstance(exc,HTTPException):logging.getLogger("pcm").exception("Preventiva %s",pid)
+            with connect() as db:db.execute("UPDATE pcm.preventiva_plano SET ultimo_erro=%s WHERE id=%s",(msg,pid))
+            result["erros"].append({"plano_id":pid,"erro":msg})
+    return result
+
+@router.post("/preventivas/gerar")
+def gerar_preventivas(user=Depends(authenticated)):
+    exigir(user,"preventivas_ver");exigir(user,"preventivas_gerar")
+    return preventiva_gerar(user)
+
+_preventiva_task=None
+async def preventiva_loop():
+    while True:
+        try:await asyncio.to_thread(preventiva_gerar)
+        except asyncio.CancelledError:raise
+        except Exception:logging.getLogger("pcm").exception("Falha na rotina preventiva")
+        await asyncio.sleep(300)
+
+@router.on_event("startup")
+async def preventiva_start():
+    global _preventiva_task
+    if _preventiva_task is None or _preventiva_task.done():
+        _preventiva_task=asyncio.create_task(preventiva_loop())
+
+@router.on_event("shutdown")
+async def preventiva_stop():
+    global _preventiva_task
+    if _preventiva_task:
+        _preventiva_task.cancel()
+        try:await _preventiva_task
+        except asyncio.CancelledError:pass
+        _preventiva_task=None
+
 
 def setup():
     if CONFIG.exists():
