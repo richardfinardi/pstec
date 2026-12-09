@@ -76,7 +76,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.3.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.4.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -366,6 +366,80 @@ def sincronizar_equipamentos(user=Depends(gestor)):
                 DO UPDATE SET nome=excluded.nome,ativo=excluded.ativo
             """,valid)
     return {"total":len(valid),"ativos":len(valid),"inativos":0,"removidos":removidos,"inativados":inativados}
+
+
+# Chamados: solicitantes acompanham os proprios; gestores e lideres veem a fila.
+class ChamadoNovo(BaseModel):
+    setor_id: int
+    equipamento_id: int | None = None
+    local_descricao: str | None = Field(default=None,max_length=300)
+    descricao: str = Field(min_length=1,max_length=10000)
+    equipamento_parado: bool = False
+    impacto_producao: bool = False
+    risco_acidente: bool = False
+
+@router.get("/chamados")
+def chamados(user=Depends(authenticated)):
+    with connect() as db:
+        return db.execute("""
+            SELECT c.id,c.solicitante_id,u.nome AS solicitante,c.setor_id,s.nome AS setor,
+                   c.equipamento_id,e.nome AS equipamento,c.local_descricao,c.descricao,
+                   c.equipamento_parado,c.impacto_producao,c.risco_acidente,
+                   c.status,c.motivo,c.criado_em,v.os_id,o.status AS os_status
+            FROM pcm.chamado c
+            JOIN pcm.usuario u ON u.id=c.solicitante_id
+            JOIN pcm.setor s ON s.id=c.setor_id
+            LEFT JOIN pcm.equipamento e ON e.id=c.equipamento_id
+            LEFT JOIN pcm.os_chamado v ON v.chamado_id=c.id
+            LEFT JOIN pcm.ordem_servico o ON o.id=v.os_id
+            WHERE %s OR c.solicitante_id=%s
+            ORDER BY c.criado_em DESC,c.id DESC
+        """,(user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchall()
+
+@router.post("/chamados",status_code=201)
+def novo_chamado(body:ChamadoNovo,user=Depends(authenticated)):
+    descricao=body.descricao.strip()
+    local=(body.local_descricao or "").strip() or None
+    if not descricao or (body.equipamento_id is None and not local):
+        raise HTTPException(422,"Informe o problema e o equipamento ou local")
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s AND ativo",(body.setor_id,)).fetchone():
+            raise HTTPException(422,"Selecione um setor ativo")
+        if body.equipamento_id is not None and not db.execute("SELECT 1 FROM pcm.equipamento WHERE id=%s AND ativo",(body.equipamento_id,)).fetchone():
+            raise HTTPException(422,"Selecione um equipamento ativo")
+        return db.execute("""
+            INSERT INTO pcm.chamado(solicitante_id,setor_id,equipamento_id,local_descricao,descricao,
+                 equipamento_parado,impacto_producao,risco_acidente)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status,criado_em
+        """,(user["id"],body.setor_id,body.equipamento_id,local,descricao,
+             body.equipamento_parado,body.impacto_producao,body.risco_acidente)).fetchone()
+
+class ChamadoAcao(BaseModel):
+    status: Literal["EM_ANALISE","REJEITADO","CANCELADO","ABERTO"]
+    motivo: str | None = Field(default=None,max_length=2000)
+
+@router.patch("/chamados/{chamado_id}")
+def acao_chamado(chamado_id:int,body:ChamadoAcao,user=Depends(authenticated)):
+    motivo=(body.motivo or "").strip() or None
+    if body.status in ("REJEITADO","CANCELADO") and not motivo:
+        raise HTTPException(422,"Informe o motivo")
+    with connect() as db:
+        row=db.execute("SELECT id,status,solicitante_id FROM pcm.chamado WHERE id=%s FOR UPDATE",(chamado_id,)).fetchone()
+        if not row:
+            raise HTTPException(404,"Chamado nao encontrado")
+        gestor_atual=user["perfil"]=="GESTOR"
+        if not gestor_atual:
+            if row["solicitante_id"]!=user["id"]:
+                raise HTTPException(404,"Chamado nao encontrado")
+            if body.status!="CANCELADO" or row["status"]!="ABERTO":
+                raise HTTPException(403,"Somente o gestor pode alterar esta situacao")
+        transicoes={"ABERTO":{"EM_ANALISE","REJEITADO","CANCELADO"},
+                    "EM_ANALISE":{"ABERTO","REJEITADO","CANCELADO"},
+                    "REJEITADO":{"ABERTO"},"CANCELADO":{"ABERTO"}}
+        if body.status not in transicoes.get(row["status"],set()):
+            raise HTTPException(409,"Transicao de status nao permitida")
+        return db.execute("UPDATE pcm.chamado SET status=%s,motivo=%s WHERE id=%s RETURNING id,status,motivo",
+                          (body.status,motivo,chamado_id)).fetchone()
 
 def setup():
     if CONFIG.exists():
