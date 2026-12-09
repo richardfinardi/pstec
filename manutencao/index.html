@@ -15,6 +15,8 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 .ch-history{border:1px solid var(--border);background:#f6f8fb;border-radius:10px;margin-top:14px;padding:14px}.ch-history h3{font-size:14px;margin:0}.ch-history .note{background:#fff;border:1px solid #cbd9e8;border-left:3px solid #2563eb;border-radius:8px;padding:10px 12px;margin:8px 0}.note-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}.ch-history textarea{min-height:80px}.ch-history .note-save{background:#008661;color:#fff}.ch-history .note-meta{font-size:12px;font-weight:650;color:var(--muted)}.ch-history .history-error{color:#b91c1c;font-size:13px}.history-open{margin-top:10px}
 
 .cad-tabs{display:flex;gap:5px;border-bottom:1px solid var(--border);margin-top:18px}.cad-tabs button{border-radius:8px 8px 0 0;background:transparent;color:var(--muted);border-bottom:3px solid transparent;padding:11px 18px}.cad-tabs button[aria-selected="true"]{color:var(--blue);border-bottom-color:var(--blue);background:#edf3fc}.cad-tabs span:not(:empty){margin-left:5px;font-size:12px}.cad-toolbar{margin:8px 0 14px}.cad-actions{display:flex;gap:8px;flex-wrap:wrap}.cad-count{font-size:13px;color:var(--muted);white-space:nowrap}.cad-form{padding:16px;border:1px solid var(--border);border-radius:10px;background:#f6f8fb;margin:0 0 18px}.cad-form h2{font-size:18px;margin:0}.cad-form label{margin-top:10px}.cad-filters{margin:0 0 10px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.cad-filters label{margin-top:4px}#equipView .table-wrap{max-height:65vh;overflow:auto;border:1px solid var(--border);border-radius:9px;margin-top:10px}#equipView thead th{position:sticky;top:0;background:#f1f5f9;z-index:2}#equipView tbody tr:hover{background:#f6f8fb}#equipView td{padding:8px 10px}#equipView .feedback:empty{display:none}#equipView .feedback{margin:8px 0;min-height:0}.cad-active,.cad-inactive{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600}.cad-active{background:#e5f4e7;color:#166534}.cad-inactive{background:#f1f5f9;color:#64748b}@media(max-width:600px){.cad-tabs button{padding:9px 12px}.cad-toolbar{align-items:flex-start}.cad-filters{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}#equipView .table-wrap{max-height:60vh}}
+
+#osView{margin-inline:calc((min(100vw - 30px,1700px) - min(100vw - 40px,1060px))/-2);padding:20px;min-width:0}.os-head-actions,.os-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.os-tabs{margin:14px 0}.os-tabs button[aria-selected=true]{background:var(--blue);color:white}.os-filters{display:grid;grid-template-columns:2fr repeat(3,1fr) auto;align-items:end;gap:10px;margin:10px 0}.os-filters label{margin:0 0 4px}.os-filters input[type=checkbox]{width:auto}.os-board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:12px;min-height:350px}.os-col{flex:0 0 264px;min-width:0;border:1px solid var(--border);background:#f1f5f9;border-radius:10px;min-height:240px;overflow:hidden}.os-col-head{padding:11px 12px;border-top:4px solid var(--col);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:750;background:white}.os-col-count{background:#e2e8f0;border-radius:14px;padding:1px 7px}.os-col-body{min-height:190px;padding:8px}.os-col.over{outline:2px dashed #2563eb;outline-offset:-3px}.os-card{border:1px solid var(--border);border-radius:8px;background:white;padding:10px;margin-bottom:8px;cursor:grab;overflow-wrap:anywhere;box-shadow:0 2px 4px #162b4610}.os-card:focus-visible{outline:2px solid var(--blue)}.os-card[draggable=false]{cursor:pointer}.os-card-top{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px}.os-card-title{font-weight:750;margin:6px 0}.os-meta{font-size:12px;color:var(--muted);margin-top:5px}.os-prio{font-size:11px;font-weight:750;padding:2px 6px;border-radius:8px;background:#e2e8f0}.os-prio[data-priority=URGENTE]{background:#fee2e2;color:#b91c1c}.os-prio[data-priority=ALTA]{background:#ffedd5;color:#9a3412}.os-prio[data-priority=MEDIA]{background:#dbeafe;color:#1d4ed8}.os-prio[data-priority=BAIXA]{background:#dcfce7;color:#166534}.os-overdue{color:#b91c1c;font-weight:700}.os-card .os-progress{height:5px;border-radius:5px;background:#e2e8f0;margin-top:8px;overflow:hidden}.os-progress div{height:100%;background:#16a34a}.os-open-btn{width:100%;background:#edf3fc;color:var(--blue);padding:5px;margin-top:8px;font-size:12px}.os-dialog{border:1px solid var(--border);border-radius:12px;padding:0;width:min(900px,96vw);max-height:92vh;overflow:auto;color:var(--text);background:white}.os-dialog::backdrop{background:#0f172a80}.os-dhead{display:flex;justify-content:space-between;align-items:center;background:white;padding:14px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:4}.os-dhead h2{margin:0;font-size:20px}.os-dbody{padding:18px 20px}.os-dbody .form-grid label{margin-top:8px}.os-dbody select[multiple]{min-height:115px}.os-dbody h3{font-size:15px;margin:16px 0 8px}.os-dbody .feedback{min-height:0}.os-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.os-detail-grid div{border-bottom:1px solid var(--border);padding-bottom:7px;overflow-wrap:anywhere}.os-detail-grid strong{display:block;color:var(--muted);font-size:12px}.os-line{border:1px solid var(--border);padding:9px 12px;border-radius:8px;margin:7px 0;overflow-wrap:anywhere}.os-line select{width:auto;max-width:100%}.os-line button{font-size:12px;padding:7px 10px}.os-line .actions{margin-top:8px}.os-dialog textarea{min-height:75px}.os-cal-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0}.os-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden}.os-cal-week{background:#eaf0f7;padding:8px;text-align:center;font-weight:700;font-size:12px}.os-cal-day{background:white;min-height:105px;padding:7px;min-width:0}.os-cal-day.out{background:#f1f5f9}.os-cal-day.today{box-shadow:inset 0 0 0 2px var(--blue)}.os-cal-day>strong{font-size:12px}.os-cal-event{display:block;text-align:left;width:100%;padding:4px 5px;margin-top:4px;font-size:11px;line-height:1.3;border-left:3px solid var(--col);border-radius:3px;background:#edf3fc;color:var(--text);overflow-wrap:anywhere}.os-cal-day.over{background:#dbeafe}.os-cal-scroll{overflow:auto}.os-cal-grid{min-width:670px}@media(max-width:700px){#osView{margin:0;padding:12px}.os-filters{grid-template-columns:1fr 1fr}.os-col{flex-basis:250px}.os-dbody{padding:12px}.os-cal-day{min-height:85px}}
 </style>
 </head>
 <body>
@@ -24,7 +26,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <div class="eyebrow">Acesso independente</div><h1>Controle de manutenção</h1>
 <form id="loginForm"><label for="login">Usuário</label><input id="login" autocomplete="username" required maxlength="100" autocapitalize="none"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required maxlength="256"><button class="full" id="submit" type="submit">Entrar</button><div id="message" role="status" class="error"></div></form>
 </section>
-<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><div class="grid" id="modules" hidden><button type="button" class="module user-module" id="openChamados"><strong>Chamados</strong></button><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openEquip"><strong>Equipamentos e setores</strong><small>Cadastro e integração CPS</small></button><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
+<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><div class="grid" id="modules" hidden><button type="button" class="module user-module" id="openChamados"><strong>Chamados</strong></button><button type="button" class="module user-module" id="openOS"><strong>Ordens de serviço</strong><small>Kanban</small></button><button type="button" class="module user-module" id="openCalendar"><strong>Calendário</strong></button><button type="button" class="module user-module" id="openEquip"><strong>Equipamentos e setores</strong><small>Cadastro e integração CPS</small></button><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
 <section id="usersView" class="box" hidden>
 <div class="toolbar"><div><div class="eyebrow">Parametrizações</div><h1>Usuários e permissões</h1></div><button id="backHome" class="secondary" type="button">Voltar</button></div>
 
@@ -71,7 +73,16 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <div class="check-row"><label><input type="checkbox" id="chParado">Equipamento parado</label><label><input type="checkbox" id="chImpacto">Impacto na produção</label><label><input type="checkbox" id="chRisco">Risco de acidente</label></div>
 <div class="actions"><button id="chSave" type="submit">Abrir chamado</button><button id="chCancel" type="button" class="secondary">Cancelar</button></div></form>
 <div class="form-grid"><div><label for="chSearch">Pesquisar</label><input id="chSearch" placeholder="Número, solicitante, setor, equipamento ou descrição"></div><div><label for="chFilter">Status</label><select id="chFilter"><option value="">Todos</option><option value="ABERTO">Aberto</option><option value="EM_ANALISE">Em análise</option><option value="VINCULADO">Vinculado a OS</option><option value="REJEITADO">Rejeitado</option><option value="CANCELADO">Cancelado</option></select></div></div>
-<div id="chRows"></div></section></main>
+<div id="chRows"></div></section><section id="osView" class="box" hidden>
+<div class="toolbar"><div><div class="eyebrow">Manutenção</div><h1>Ordens de serviço</h1></div><div class="os-head-actions"><button id="osNew" type="button">Nova OS</button><button id="osReload" type="button" class="secondary">Atualizar</button><button id="osBack" type="button" class="secondary">Voltar</button></div></div>
+<div class="os-tabs"><button id="osKanbanTab" type="button" class="secondary" aria-selected="true">Kanban</button><button id="osCalendarTab" type="button" class="secondary" aria-selected="false">Calendário</button></div>
+<div class="os-filters"><div><label for="osSearch">Pesquisar</label><input id="osSearch" placeholder="OS, título, equipamento, responsável"></div><div><label for="osSectorFilter">Setor</label><select id="osSectorFilter"><option value="">Todos</option></select></div><div><label for="osPriorityFilter">Prioridade</label><select id="osPriorityFilter"><option value="">Todas</option><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div><div><label for="osResponsibleFilter">Responsável</label><select id="osResponsibleFilter"><option value="">Todos</option></select></div><label><input id="osClosed" type="checkbox"> Exibir encerradas</label></div>
+<div id="osMsg" class="feedback" role="status"></div><div id="osBoard" class="os-board"></div>
+<div id="osCalendar" hidden><div class="os-cal-toolbar"><div class="os-head-actions"><button id="calPrev" type="button" class="secondary">‹</button><button id="calToday" type="button" class="secondary">Hoje</button><button id="calNext" type="button" class="secondary">›</button></div><strong id="calMonth"></strong></div><div class="os-cal-scroll"><div class="os-cal-grid" id="calGrid"></div></div><div id="calUnscheduled"></div></div>
+</section>
+<dialog id="osDialog" class="os-dialog"><div class="os-dhead"><h2 id="osDialogTitle">Ordem de serviço</h2><button id="osDialogClose" type="button" class="secondary">Fechar</button></div><div class="os-dbody"><div id="osDialogMsg" role="status" class="feedback"></div><div id="osDetail" hidden></div><form id="osForm" hidden><div id="osOrigin" class="os-meta"></div><div class="form-grid">
+<div><label for="osTitleInput">Título</label><input id="osTitleInput" required maxlength="200"></div><div><label for="osNature">Natureza</label><select id="osNature"><option>CORRETIVA</option><option>PREVENTIVA</option><option>PREDITIVA</option><option>MELHORIA</option><option>INSTALACAO</option><option>INSPECAO</option></select></div><div><label for="osPriority">Prioridade</label><select id="osPriority"><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div><div><label for="osSpecialty">Especialidade</label><input id="osSpecialty" maxlength="150"></div><div><label for="osSector">Setor</label><select id="osSector" required></select></div><div><label for="osEquip">Equipamento</label><select id="osEquip"></select></div><div><label for="osLocal">Local</label><input id="osLocal" maxlength="300"></div><div><label for="osStart">Início previsto</label><input id="osStart" type="datetime-local"></div><div><label for="osEnd">Término previsto</label><input id="osEnd" type="datetime-local"></div><div><label for="osResponsible">Responsáveis</label><select multiple id="osResponsible"></select></div></div>
+<label for="osDesc">Descrição</label><textarea id="osDesc" required maxlength="10000"></textarea><div class="actions"><button id="osSave" type="submit">Salvar OS</button><button id="osCancelForm" type="button" class="secondary">Cancelar</button></div></form><div id="osLinkPanel" hidden><label for="osLinkSelect">OS existente</label><select id="osLinkSelect"></select><div class="actions"><button id="osLinkSave" type="button">Vincular chamado</button></div></div></div></dialog></main>
 <script>
 'use strict';
 const API='https://pstec.consultoriarf.net/pcm';
@@ -89,13 +100,13 @@ async function request(path, options={}){
   return data;
 }
 function showLogin(message=''){
-  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('chamadosView').hidden=true;$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
+  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('chamadosView').hidden=true;$('osView').hidden=true;if($('osDialog').open)$('osDialog').close();$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
 }
 function showHome(user){
   $('loginView').hidden=true;$('home').hidden=false;$('userBar').hidden=false;
   $('welcome').textContent='Bem-vindo, '+user.nome;
   $('userName').textContent=user.nome;$('role').textContent=user.perfil;
-  $('modules').hidden=false;for(const child of $('modules').children)child.hidden=user.perfil!=='GESTOR'&&child.id!=='openChamados';
+  $('modules').hidden=false;for(const child of $('modules').children)child.hidden=user.perfil!=='GESTOR'&&child.id!=='openChamados'&&!(['TECNICO','LIDER'].includes(user.perfil)&&['openOS','openCalendar'].includes(child.id));
 }
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();$('submit').disabled=true;$('message').textContent='';
@@ -283,6 +294,11 @@ function chRender(){
      const row=document.createElement('div');row.className='actions';card.append(row);
      for(const [st,label] of actions){const b=chElement(row,'button',label,'secondary');b.type='button';b.onclick=()=>chAction(c.id,st,b);}
    }
+   if(currentUser?.perfil==='GESTOR'&&['ABERTO','EM_ANALISE'].includes(c.status)){
+     const row=document.createElement('div');row.className='actions';card.append(row);
+     const create=chElement(row,'button','Criar OS');create.type='button';create.onclick=()=>osEditForm(null,c);
+     const link=chElement(row,'button','Vincular a OS existente','secondary');link.type='button';link.onclick=()=>osLink(c);
+   }
    chHistory(card,c.id);
  }
  chFeedback(filtered.length+' chamado(s)');
@@ -360,6 +376,137 @@ function chHistory(card,id){
     finally{save.disabled=false;}
  };
 }
+
+
+const osStatusLabels={A_PLANEJAR:'A planejar',PROGRAMADA:'Programada',EM_EXECUCAO:'Em execução',AGUARDANDO_COMPRA:'Aguardando compra',AGUARDANDO_TERCEIRO:'Aguardando terceiro',PARALISADA:'Paralisada',AGUARDANDO_VALIDACAO:'Aguardando validação',FINALIZADA:'Finalizada',CANCELADA:'Cancelada'};
+const osColors={A_PLANEJAR:'#64748b',PROGRAMADA:'#2563eb',EM_EXECUCAO:'#eab308',AGUARDANDO_COMPRA:'#f97316',AGUARDANDO_TERCEIRO:'#9333ea',PARALISADA:'#dc2626',AGUARDANDO_VALIDACAO:'#0ea5e9',FINALIZADA:'#16a34a',CANCELADA:'#475569'};
+const osTransitions={A_PLANEJAR:['PROGRAMADA','EM_EXECUCAO','AGUARDANDO_COMPRA','AGUARDANDO_TERCEIRO','CANCELADA'],PROGRAMADA:['A_PLANEJAR','EM_EXECUCAO','AGUARDANDO_COMPRA','AGUARDANDO_TERCEIRO','CANCELADA'],EM_EXECUCAO:['AGUARDANDO_COMPRA','AGUARDANDO_TERCEIRO','PARALISADA','AGUARDANDO_VALIDACAO','CANCELADA'],AGUARDANDO_COMPRA:['A_PLANEJAR','PROGRAMADA','EM_EXECUCAO','AGUARDANDO_TERCEIRO','PARALISADA','CANCELADA'],AGUARDANDO_TERCEIRO:['A_PLANEJAR','PROGRAMADA','EM_EXECUCAO','AGUARDANDO_COMPRA','PARALISADA','CANCELADA'],PARALISADA:['A_PLANEJAR','PROGRAMADA','EM_EXECUCAO','AGUARDANDO_COMPRA','AGUARDANDO_TERCEIRO','CANCELADA'],AGUARDANDO_VALIDACAO:['FINALIZADA','EM_EXECUCAO','CANCELADA']};
+let osRows=[],osTab='kanban',osDragId=null,osEditId=null,osOriginChamado=null,osFormSource=null,osLinkChamado=null,osCalendarDate=new Date();
+const osIsManager=()=>currentUser?.perfil==='GESTOR';
+const osCanPlan=()=>['GESTOR','LIDER'].includes(currentUser?.perfil);
+const osClosed=o=>['FINALIZADA','CANCELADA'].includes(o.status);
+const osDate=v=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—';
+function osMsg(t,bad=false){$('osMsg').textContent=t;$('osMsg').style.color=bad?'#b91c1c':'';}
+function osDMsg(t,bad=false){$('osDialogMsg').textContent=t;$('osDialogMsg').style.color=bad?'#b91c1c':'';}
+function osError(e,inDialog=false){if(e.status===401){showLogin(e.message);return;} (inDialog?osDMsg:osMsg)(e.message,true);}
+function osAllowed(o){return (osTransitions[o.status]||[]).filter(st=>((!['FINALIZADA','CANCELADA'].includes(st)&&o.status!=='AGUARDANDO_VALIDACAO')||osIsManager())&&(currentUser?.perfil!=='TECNICO'||!['A_PLANEJAR','PROGRAMADA'].includes(st)));}
+function osOptions(sel,items,all){const old=sel.value;sel.replaceChildren(new Option(all,''));for(const [id,nome] of items)sel.append(new Option(nome,String(id)));if([...sel.options].some(o=>o.value===old))sel.value=old;}
+function osFilterChoices(){
+ const sectors=new Map(),people=new Map();for(const o of osRows){sectors.set(o.setor_id,o.setor);for(const u of o.responsaveis)people.set(u.id,u.nome);}
+ osOptions($('osSectorFilter'),[...sectors].sort((a,b)=>a[1].localeCompare(b[1])),'Todos');
+ osOptions($('osResponsibleFilter'),[...people].sort((a,b)=>a[1].localeCompare(b[1])),'Todos');
+}
+function osFiltered(){const q=$('osSearch').value.trim().toLowerCase(),s=$('osSectorFilter').value,p=$('osPriorityFilter').value,r=$('osResponsibleFilter').value;
+ return osRows.filter(o=>($('osClosed').checked||!osClosed(o))&&(!s||String(o.setor_id)===s)&&(!p||o.prioridade===p)&&(!r||o.responsaveis.some(u=>String(u.id)===r))&&[o.id,o.titulo,o.equipamento,o.local_descricao,o.descricao,...o.responsaveis.map(u=>u.nome)].some(v=>String(v??'').toLowerCase().includes(q)));
+}
+async function osLoad(){osMsg('Carregando...');try{osRows=await request('/os');osFilterChoices();osRender();osMsg(osFiltered().length+' OS');return osRows;}catch(e){osError(e);throw e;}}
+function osSetTab(tab){osTab=tab;const kan=tab==='kanban';$('osKanbanTab').setAttribute('aria-selected',String(kan));$('osCalendarTab').setAttribute('aria-selected',String(!kan));$('osBoard').hidden=!kan;$('osCalendar').hidden=kan;osRender();}
+function osRender(){if(osTab==='kanban')osRenderBoard();else osRenderCalendar();}
+function osEl(parent,tag,txt,cls=''){const el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el;}
+function osCard(body,o){
+ const card=osEl(body,'article',null,'os-card');card.draggable=osAllowed(o).length>0;card.dataset.os=String(o.id);
+ const top=osEl(card,'div',null,'os-card-top');osEl(top,'strong','#'+o.id);const pri=osEl(top,'span',o.prioridade,'os-prio');pri.dataset.priority=o.prioridade;
+ osEl(card,'div',o.titulo,'os-card-title');osEl(card,'div',[o.equipamento||o.local_descricao,o.setor].filter(Boolean).join(' · '),'os-meta');
+ osEl(card,'div',o.natureza+(o.especialidade?' · '+o.especialidade:''),'os-meta');
+ if(o.responsaveis.length)osEl(card,'div',o.responsaveis.map(u=>u.nome).join(', '),'os-meta');
+ if(o.previsto_fim){const overdue=!osClosed(o)&&new Date(o.previsto_fim)<new Date();osEl(card,'div','Prazo: '+osDate(o.previsto_fim),'os-meta'+(overdue?' os-overdue':''));}
+ if(o.checklist_total){osEl(card,'div','Checklist: '+o.checklist_respondidos+'/'+o.checklist_total,'os-meta');const bar=osEl(card,'div',null,'os-progress');osEl(bar,'div').style.width=(100*o.checklist_respondidos/o.checklist_total)+'%';}
+ if(o.chamados.length)osEl(card,'div','Chamado(s): '+o.chamados.map(x=>'#'+x).join(', '),'os-meta');
+ const open=osEl(card,'button','Abrir OS','os-open-btn');open.type='button';open.onclick=()=>osOpen(o.id);
+ card.ondragstart=e=>{osDragId=o.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(o.id));};
+ card.ondragend=()=>{osDragId=null;document.querySelectorAll('.os-col.over,.os-cal-day.over').forEach(el=>el.classList.remove('over'));};
+}
+function osRenderBoard(){
+ const board=$('osBoard');board.replaceChildren();const rows=osFiltered();
+ for(const [st,label] of Object.entries(osStatusLabels)){
+   if(['FINALIZADA','CANCELADA'].includes(st)&&!$('osClosed').checked&& !osIsManager())continue;
+   // Gestor tem destino de encerramento visivel mesmo quando os cards encerrados estao ocultos.
+   const col=osEl(board,'section',null,'os-col');col.style.setProperty('--col',osColors[st]);
+   const head=osEl(col,'div',null,'os-col-head');osEl(head,'span',label);const group=rows.filter(o=>o.status===st);osEl(head,'span',String(group.length),'os-col-count');
+   const body=osEl(col,'div',null,'os-col-body');for(const o of group)osCard(body,o);
+   col.ondragover=e=>{const o=osRows.find(o=>o.id===osDragId);if(o&&osAllowed(o).includes(st)){e.preventDefault();col.classList.add('over');}};
+   col.ondragleave=e=>{if(!col.contains(e.relatedTarget))col.classList.remove('over');};
+   col.ondrop=e=>{e.preventDefault();col.classList.remove('over');const o=osRows.find(o=>o.id===osDragId);osDragId=null;if(o)osMove(o,st,false);};
+ }
+}
+function osLocalDay(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+function osLocalInput(v){if(!v)return '';const d=new Date(v);return osLocalDay(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function osRenderCalendar(){
+ const g=$('calGrid');g.replaceChildren();const d=osCalendarDate,y=d.getFullYear(),m=d.getMonth();$('calMonth').textContent=d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});for(const wd of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])osEl(g,'div',wd,'os-cal-week');
+ const first=new Date(y,m,1);const count=Math.ceil((first.getDay()+new Date(y,m+1,0).getDate())/7)*7;const rows=osFiltered();
+ for(let i=0;i<count;i++){const day=new Date(y,m,1-first.getDay()+i),key=osLocalDay(day);const cell=osEl(g,'div',null,'os-cal-day'+(day.getMonth()!==m?' out':'')+(key===osLocalDay(new Date())?' today':''));osEl(cell,'strong',day.getDate());
+   for(const o of rows.filter(o=>{if(!o.previsto_inicio&&!o.previsto_fim)return false;const a=osLocalDay(new Date(o.previsto_inicio||o.previsto_fim)),b=osLocalDay(new Date(o.previsto_fim||o.previsto_inicio));return key>=a&&key<=b;})){
+     const b=osEl(cell,'button','#'+o.id+' '+o.titulo,'os-cal-event');b.type='button';b.style.setProperty('--col',osColors[o.status]);b.onclick=()=>osOpen(o.id);
+     b.draggable=osCanPlan()&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'&&!!o.previsto_inicio;
+     b.ondragstart=e=>{osDragId=o.id;e.dataTransfer.setData('text/plain',String(o.id));};b.ondragend=()=>{osDragId=null;document.querySelectorAll('.os-cal-day.over').forEach(x=>x.classList.remove('over'));};
+   }
+   cell.ondragover=e=>{const o=osRows.find(x=>x.id===osDragId);if(o&&osCanPlan()&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'&&o.previsto_inicio){e.preventDefault();cell.classList.add('over');}};
+   cell.ondragleave=e=>{if(!cell.contains(e.relatedTarget))cell.classList.remove('over');};
+   cell.ondrop=e=>{e.preventDefault();cell.classList.remove('over');const o=osRows.find(x=>x.id===osDragId);osDragId=null;if(o)osReschedule(o,day);};
+ }
+ const u=$('calUnscheduled');u.replaceChildren();const no=rows.filter(o=>!o.previsto_inicio&&!o.previsto_fim);if(no.length){osEl(u,'h3','Sem programação ('+no.length+')');const a=osEl(u,'div',null,'os-head-actions');for(const o of no){const b=osEl(a,'button','#'+o.id+' '+o.titulo,'secondary');b.type='button';b.onclick=()=>osOpen(o.id);}}
+}
+async function osReschedule(o,day){try{const old=new Date(o.previsto_inicio),next=new Date(day);next.setHours(old.getHours(),old.getMinutes(),0,0);const end=o.previsto_fim?new Date(next.getTime()+new Date(o.previsto_fim).getTime()-old.getTime()).toISOString():null;if(!confirm('Alterar programação da OS #'+o.id+' para '+osDate(next)+'?'))return;await request('/os/'+o.id+'/programacao',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({previsto_inicio:next.toISOString(),previsto_fim:end})});await osLoad();}catch(e){osError(e);}}
+async function osMove(o,st,inDialog){
+ if(st===o.status||!osAllowed(o).includes(st))return;
+ let observacao=null;
+ if(st==='AGUARDANDO_VALIDACAO'||st==='CANCELADA'||o.status==='AGUARDANDO_VALIDACAO'&&st==='EM_EXECUCAO'){observacao=prompt(st==='AGUARDANDO_VALIDACAO'?'Conclusão técnica:':'Motivo:');if(!observacao?.trim())return;}
+ if(st==='FINALIZADA'){if(!confirm('Validar e encerrar definitivamente a OS #'+o.id+'?'))return;observacao=prompt('Observação da validação (opcional):');if(observacao===null)return;}
+ try{await request('/os/'+o.id+'/status',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st,status_anterior:o.status,observacao})});await osLoad();if(inDialog&&$('osDialog').open)await osOpen(o.id);osMsg('OS #'+o.id+' · '+osStatusLabels[st]);}catch(e){osError(e,inDialog);}
+}
+function osDialogMode(mode,title){$('osDialogTitle').textContent=title;$('osDetail').hidden=mode!=='detail';$('osForm').hidden=mode!=='form';$('osLinkPanel').hidden=mode!=='link';osDMsg('');if(!$('osDialog').open)$('osDialog').showModal();}
+async function osEditForm(o=null,c=null){
+ osEditId=o?.id??null;osOriginChamado=c?.id??null;osFormSource=o?'detail':null;osDialogMode('form',o?'Editar OS #'+o.id:c?'Nova OS · Chamado #'+c.id:'Nova OS');$('osSave').disabled=true;
+ try{
+ const [sectors,equip,people]=await Promise.all([request('/setores'),request('/equipamentos'),request('/os/responsaveis')]);
+ $('osForm').reset();$('osOrigin').textContent=c?'Chamado #'+c.id:'';
+ $('osSector').replaceChildren(new Option('Selecione',''));for(const x of sectors.filter(x=>x.ativo))$('osSector').append(new Option(x.nome,String(x.id)));
+ $('osEquip').replaceChildren(new Option('Sem equipamento',''));for(const x of equip.filter(x=>x.ativo))$('osEquip').append(new Option(x.nome,String(x.id)));
+ $('osResponsible').replaceChildren();for(const x of people)$('osResponsible').append(new Option(x.nome,String(x.id)));
+ $('osTitleInput').value=o?.titulo??(c?.equipamento||c?.local_descricao||'');$('osDesc').value=o?.descricao??c?.descricao??'';$('osSector').value=o?.setor_id??c?.setor_id??'';$('osEquip').value=o?.equipamento_id??c?.equipamento_id??'';$('osLocal').value=o?.local_descricao??c?.local_descricao??'';
+ $('osNature').value=o?.natureza??'CORRETIVA';$('osPriority').value=o?.prioridade??(c?.risco_acidente||c?.equipamento_parado?'URGENTE':c?.impacto_producao?'ALTA':'MEDIA');$('osSpecialty').value=o?.especialidade??'';$('osStart').value=osLocalInput(o?.previsto_inicio);$('osEnd').value=osLocalInput(o?.previsto_fim);
+ const selected=new Set((o?.responsaveis||[]).map(x=>String(x.id)));for(const option of $('osResponsible').options)option.selected=selected.has(option.value);
+ $('osTitleInput').focus();
+ }catch(e){osError(e,true);return;}finally{$('osSave').disabled=false;}
+}
+async function osLink(c){osLinkChamado=c;osDialogMode('link','Vincular chamado #'+c.id);$('osLinkSave').disabled=true;try{const rows=await request('/os');const select=$('osLinkSelect');select.replaceChildren(new Option('Selecione',''));for(const o of rows.filter(o=>!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'&&o.setor_id===c.setor_id&&(c.equipamento_id==null||o.equipamento_id===c.equipamento_id)))select.append(new Option('#'+o.id+' · '+o.titulo,String(o.id)));if(select.options.length===1)osDMsg('Nenhuma OS compatível em andamento.');}catch(e){osError(e,true);}finally{$('osLinkSave').disabled=false;}}
+$('osLinkSave').onclick=async()=>{const id=Number($('osLinkSelect').value);if(!id||!osLinkChamado)return;$('osLinkSave').disabled=true;try{await request('/chamados/'+osLinkChamado.id+'/vincular-os',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({os_id:id})});$('osDialog').close();await chLoad();}catch(e){osError(e,true);}finally{$('osLinkSave').disabled=false;}};
+$('osForm').onsubmit=async e=>{e.preventDefault();$('osSave').disabled=true;
+ try{const data={titulo:$('osTitleInput').value.trim(),descricao:$('osDesc').value.trim(),natureza:$('osNature').value,prioridade:$('osPriority').value,especialidade:$('osSpecialty').value.trim()||null,setor_id:Number($('osSector').value),equipamento_id:Number($('osEquip').value)||null,local_descricao:$('osLocal').value.trim()||null,previsto_inicio:$('osStart').value?new Date($('osStart').value).toISOString():null,previsto_fim:$('osEnd').value?new Date($('osEnd').value).toISOString():null,responsaveis:[...$('osResponsible').selectedOptions].map(o=>Number(o.value))};
+ if(osEditId===null)data.chamado_id=osOriginChamado;
+ const result=await request('/os'+(osEditId===null?'':'/'+osEditId),{method:osEditId===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!$('chamadosView').hidden){await chLoad();$('osDialog').close();chFeedback('OS #'+result.id+' criada.');}
+ else{await osLoad();await osOpen(result.id);}
+ }catch(e){osError(e,true);}finally{$('osSave').disabled=false;}
+};
+$('osCancelForm').onclick=()=>{if(osFormSource==='detail'&&osEditId!==null)osOpen(osEditId);else $('osDialog').close();};
+function osDetailValue(grid,label,value){const el=osEl(grid,'div');osEl(el,'strong',label);osEl(el,'span',value||'—');}
+async function osOpen(id){
+ osDialogMode('detail','OS #'+id);const box=$('osDetail');box.replaceChildren();osEl(box,'div','Carregando...','os-meta');
+ try{
+ const fresh=await request('/os');const o=fresh.find(x=>x.id===id);if(!o)throw new Error('OS não encontrada.');
+ const [items,hist]=await Promise.all([request('/os/'+id+'/checklist'),request('/os/'+id+'/historico')]);
+ box.replaceChildren();osEl(box,'h2',o.titulo);const g=osEl(box,'div',null,'os-detail-grid');osDetailValue(g,'Status',osStatusLabels[o.status]);osDetailValue(g,'Prioridade',o.prioridade);osDetailValue(g,'Natureza',o.natureza);osDetailValue(g,'Especialidade',o.especialidade);osDetailValue(g,'Setor',o.setor);osDetailValue(g,'Equipamento / local',[o.equipamento,o.local_descricao].filter(Boolean).join(' / '));osDetailValue(g,'Responsáveis',o.responsaveis.map(x=>x.nome).join(', '));osDetailValue(g,'Chamados',o.chamados.map(x=>'#'+x).join(', '));osDetailValue(g,'Início previsto',osDate(o.previsto_inicio));osDetailValue(g,'Término previsto',osDate(o.previsto_fim));osDetailValue(g,'Início real',osDate(o.inicio_real));osDetailValue(g,'Término real',osDate(o.fim_real));if(o.validado_em)osDetailValue(g,'Validada em',osDate(o.validado_em));
+ osEl(box,'h3','Descrição');osEl(box,'div',o.descricao,'ch-desc');if(o.conclusao_tecnica){osEl(box,'h3','Conclusão técnica');osEl(box,'div',o.conclusao_tecnica,'ch-desc');}if(o.observacao_validacao){osEl(box,'h3','Validação / motivo');osEl(box,'div',o.observacao_validacao,'ch-desc');}
+ const actions=osEl(box,'div',null,'actions');
+ if(osCanPlan()&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const edit=osEl(actions,'button','Editar OS','secondary');edit.type='button';edit.onclick=()=>osEditForm(o);}
+ const allowed=osAllowed(o);if(allowed.length){const select=osEl(actions,'select');select.style.width='auto';select.append(new Option('Alterar status',''));for(const st of allowed)select.append(new Option(osStatusLabels[st],st));const move=osEl(actions,'button','Mover');move.type='button';move.onclick=()=>{if(select.value)osMove(o,select.value,true);};}
+ osEl(box,'h3','Checklist');
+ for(const i of items){const row=osEl(box,'div',null,'os-line');osEl(row,'strong',i.descricao+(i.obrigatorio?' *':''));if(i.respondido_em)osEl(row,'div',(i.resultado||'')+' · '+(i.respondido_nome||'')+' · '+osDate(i.respondido_em),'os-meta');if(i.observacao)osEl(row,'div',i.observacao,'ch-desc');
+ if(o.status==='EM_EXECUCAO'&&i.tipo==='CONFIRMACAO'){
+ const a=osEl(row,'div',null,'actions'),sel=osEl(a,'select');sel.append(new Option('Pendente',''),new Option('Executada','EXECUTADA'),new Option('Não executada','NAO_EXECUTADA'),new Option('Não aplicável','NAO_APLICAVEL'));sel.value=i.resultado||'';
+ const save=osEl(a,'button','Salvar','secondary');save.type='button';save.onclick=async()=>{let obs=null;if(['NAO_EXECUTADA','NAO_APLICAVEL'].includes(sel.value)){obs=prompt('Justificativa:',i.observacao||'');if(!obs?.trim())return;}save.disabled=true;try{await request('/os/'+o.id+'/checklist/'+i.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultado:sel.value||null,observacao:obs})});await osLoad();await osOpen(o.id);}catch(e){osError(e,true);}finally{save.disabled=false;}};
+ }}
+ if(!items.length)osEl(box,'div','Sem atividades cadastradas.','os-meta');
+ if(osCanPlan()&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const f=osEl(box,'form',null,'os-line');const input=osEl(f,'input');input.placeholder='Nova atividade';input.required=true;input.maxLength=2000;const l=osEl(f,'label');const ck=osEl(l,'input');ck.type='checkbox';ck.checked=true;ck.style.width='auto';l.append(' Obrigatória');const b=osEl(f,'button','Adicionar atividade','secondary');b.type='submit';f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await request('/os/'+o.id+'/checklist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({descricao:input.value.trim(),obrigatorio:ck.checked})});await osLoad();await osOpen(o.id);}catch(e){osError(e,true);}finally{b.disabled=false;}};}
+ osEl(box,'h3','Histórico de movimentações');for(const h of hist){const row=osEl(box,'div',null,'os-line');osEl(row,'strong',(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo]);osEl(row,'div',h.usuario+' · '+osDate(h.data_evento),'os-meta');}
+ }catch(e){box.replaceChildren();osError(e,true);}
+}
+function osEnter(tab){$('home').hidden=true;$('osView').hidden=false;$('osNew').hidden=!osIsManager();osSetTab(tab);osLoad().catch(()=>{});}
+$('openOS').onclick=()=>osEnter('kanban');$('openCalendar').onclick=()=>osEnter('calendar');$('osBack').onclick=()=>{$('osView').hidden=true;$('home').hidden=false;};$('osReload').onclick=()=>osLoad().catch(()=>{});$('osNew').onclick=()=>osEditForm();$('osDialogClose').onclick=()=>$('osDialog').close();
+$('osKanbanTab').onclick=()=>osSetTab('kanban');$('osCalendarTab').onclick=()=>osSetTab('calendar');
+for(const id of ['osSearch','osSectorFilter','osPriorityFilter','osResponsibleFilter','osClosed'])$(id).addEventListener(id==='osSearch'?'input':'change',()=>{osRender();osMsg(osFiltered().length+' OS');});
+$('calPrev').onclick=()=>{osCalendarDate=new Date(osCalendarDate.getFullYear(),osCalendarDate.getMonth()-1,1);osRenderCalendar();};$('calNext').onclick=()=>{osCalendarDate=new Date(osCalendarDate.getFullYear(),osCalendarDate.getMonth()+1,1);osRenderCalendar();};$('calToday').onclick=()=>{osCalendarDate=new Date();osRenderCalendar();};
 
 if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
 </script>
