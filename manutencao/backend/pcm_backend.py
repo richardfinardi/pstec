@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.9"}
+        return {"status":"ok","modulo":"PCM","versao":"0.10.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -599,7 +599,6 @@ class OSBody(BaseModel):
     previsto_inicio:datetime|None=None
     previsto_fim:datetime|None=None
     tecnicos:list[int]=Field(max_length=100)
-    horas_previstas:Decimal|None=Field(default=None,ge=0,max_digits=12,decimal_places=2)
     custo_previsto:Decimal|None=Field(default=None,ge=0,max_digits=18,decimal_places=2)
 
 class OSNova(OSBody):
@@ -621,6 +620,10 @@ class OSVinculoBody(BaseModel):
 class OSItemBody(BaseModel):
     descricao:str=Field(min_length=1,max_length=2000)
     obrigatorio:bool=True
+    horas_previstas:Decimal|None=Field(default=None,ge=0,max_digits=12,decimal_places=2)
+
+class OSItemHoras(BaseModel):
+    horas_previstas:Decimal|None=Field(...,ge=0,max_digits=12,decimal_places=2)
 
 class OSItemResposta(BaseModel):
     resultado:Literal["EXECUTADA","NAO_EXECUTADA","NAO_APLICAVEL"]|None=None
@@ -725,6 +728,9 @@ def listar_os(response:Response,user=Depends(authenticated)):
               COALESCE(r.responsaveis,'[]'::jsonb) AS responsaveis,
               COALESCE(c.chamados,'[]'::jsonb) AS chamados,
               COALESCE(k.total,0) AS checklist_total,COALESCE(k.respondidos,0) AS checklist_respondidos,
+              k.horas_total AS horas_checklist_previstas,COALESCE(k.horas_executadas,0) AS horas_checklist_executadas,
+              COALESCE(k.horas_nao_aplicaveis,0) AS horas_checklist_nao_aplicaveis,COALESCE(k.horas_pendentes,0) AS horas_checklist_pendentes,
+              k.sem_previsao AS checklist_sem_previsao,
               p.plano_id AS preventiva_plano_id,p.data_prevista AS preventiva_data
             FROM pcm.ordem_servico o
             JOIN pcm.setor s ON s.id=o.setor_id
@@ -738,15 +744,22 @@ def listar_os(response:Response,user=Depends(authenticated)):
             ) c ON true
             LEFT JOIN pcm.preventiva_ocorrencia p ON p.os_id=o.id
             LEFT JOIN LATERAL (
-                SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL AND resultado IS NOT NULL AND resultado<>'NAO_EXECUTADA') AS respondidos
+                SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL AND resultado IS NOT NULL AND resultado<>'NAO_EXECUTADA') AS respondidos,
+                  sum(horas_previstas) AS horas_total,
+                  sum(horas_previstas) FILTER(WHERE resultado='EXECUTADA') AS horas_executadas,
+                  sum(horas_previstas) FILTER(WHERE resultado='NAO_APLICAVEL') AS horas_nao_aplicaveis,
+                  sum(horas_previstas) FILTER(WHERE resultado IS NULL OR resultado NOT IN ('EXECUTADA','NAO_APLICAVEL')) AS horas_pendentes,
+                  count(*) FILTER(WHERE horas_previstas IS NULL) AS sem_previsao
                 FROM pcm.os_checklist_item WHERE os_id=o.id
             ) k ON true
             WHERE %s OR (%s='LIDER' AND o.criado_por=%s) OR (%s='TECNICO' AND EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel='TECNICO'))
             ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
                      o.previsto_fim NULLS LAST,o.id DESC
         """,(pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
-    if not pode(user,"os_custo_previsto_ver"):
-        for row in rows:row.pop("custo_previsto",None)
+    for row in rows:
+        row["horas_previstas_legado"]=row.pop("horas_previstas",None)
+        row["horas_previstas"]=row["horas_checklist_previstas"]
+        if not pode(user,"os_custo_previsto_ver"):row.pop("custo_previsto",None)
     return rows
 
 @router.post("/os",status_code=201)
@@ -769,9 +782,9 @@ def criar_os(body:OSNova,user=Depends(authenticated)):
             exigir(user,"os_custo_previsto_ver");exigir(user,"os_custo_previsto_editar")
         row=db.execute("""
             INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,local_descricao,
-                natureza,especialidade,prioridade,previsto_inicio,previsto_fim,horas_previstas,custo_previsto,criado_por,atualizado_por)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
-        """,(*dados,body.horas_previstas,body.custo_previsto,user["id"],user["id"])).fetchone()
+                natureza,especialidade,prioridade,previsto_inicio,previsto_fim,custo_previsto,criado_por,atualizado_por)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
+        """,(*dados,body.custo_previsto,user["id"],user["id"])).fetchone()
         os_salvar_responsaveis(db,row["id"],ids)
         if body.custo_previsto is not None:os_evento(db,row["id"],user,"EDICAO",f"Custo previsto: (vazio) → {body.custo_previsto}")
         if body.modelo_id is not None:
@@ -793,7 +806,6 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
         dados,ids=os_dados(db,body)
         # Campo descontinuado: nao apagar informacoes historicas em edicoes.
         dados=(*dados[:4],old["local_descricao"],*dados[5:])
-        horas=body.horas_previstas if "horas_previstas" in body.model_fields_set else old["horas_previstas"]
         custo=old["custo_previsto"]
         if "custo_previsto" in body.model_fields_set:
             exigir(user,"os_custo_previsto_ver");exigir(user,"os_custo_previsto_editar")
@@ -810,8 +822,8 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
             raise HTTPException(422,"OS programada exige inicio e termino previstos")
         db.execute("""
             UPDATE pcm.ordem_servico SET titulo=%s,descricao=%s,equipamento_id=%s,setor_id=%s,
-             local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,horas_previstas=%s,custo_previsto=%s,atualizado_por=%s WHERE id=%s
-        """,(*dados,horas,custo,user["id"],os_id))
+             local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,custo_previsto=%s,atualizado_por=%s WHERE id=%s
+        """,(*dados,custo,user["id"],os_id))
         os_salvar_responsaveis(db,os_id,ids)
         novo=db.execute("SELECT * FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
         os_auditar_edicao(db,os_id,user,old,novo,anteriores,os_atribuicoes(db,os_id),"EDICAO")
@@ -926,11 +938,26 @@ def os_novo_item(os_id:int,body:OSItemBody,user=Depends(authenticated)):
         os_editar_aberta(old)
         if old["status"]=="AGUARDANDO_VALIDACAO":
             raise HTTPException(409,"OS aguardando validacao")
-        return db.execute("""
-            INSERT INTO pcm.os_checklist_item(os_id,ordem,descricao,tipo,obrigatorio)
-            VALUES (%s,(SELECT COALESCE(max(ordem),0)+1 FROM pcm.os_checklist_item WHERE os_id=%s),%s,'CONFIRMACAO',%s)
+        row=db.execute("""
+            INSERT INTO pcm.os_checklist_item(os_id,ordem,descricao,tipo,obrigatorio,horas_previstas)
+            VALUES (%s,(SELECT COALESCE(max(ordem),0)+1 FROM pcm.os_checklist_item WHERE os_id=%s),%s,'CONFIRMACAO',%s,%s)
             RETURNING id
-        """,(os_id,os_id,desc,body.obrigatorio)).fetchone()
+        """,(os_id,os_id,desc,body.obrigatorio,body.horas_previstas)).fetchone()
+        os_evento(db,os_id,user,"CHECKLIST",f"Atividade adicionada: {desc} | Horas previstas: {body.horas_previstas if body.horas_previstas is not None else 'sem previsao'}")
+        return row
+
+@router.patch("/os/{os_id}/checklist/{item_id}/horas")
+def os_item_horas(os_id:int,item_id:int,body:OSItemHoras,user=Depends(authenticated)):
+    exigir_os(user,"os_checklist_criar")
+    with connect() as db:
+        o=os_acesso(db,os_id,user,True);os_editar_aberta(o)
+        if o["status"]=="AGUARDANDO_VALIDACAO":raise HTTPException(409,"OS aguardando validacao")
+        i=db.execute("SELECT descricao,horas_previstas FROM pcm.os_checklist_item WHERE id=%s AND os_id=%s FOR UPDATE",(item_id,os_id)).fetchone()
+        if not i:raise HTTPException(404,"Atividade nao encontrada")
+        if i["horas_previstas"]!=body.horas_previstas:
+            db.execute("UPDATE pcm.os_checklist_item SET horas_previstas=%s WHERE id=%s AND os_id=%s",(body.horas_previstas,item_id,os_id))
+            os_evento(db,os_id,user,"CHECKLIST",f"Horas previstas: {i['descricao']} | {i['horas_previstas']} → {body.horas_previstas}")
+        return {"id":item_id,"horas_previstas":body.horas_previstas}
 
 @router.patch("/os/{os_id}/checklist/{item_id}")
 def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(authenticated)):
@@ -1112,8 +1139,8 @@ def aplicar_modelo(db,os_id,mid,user,setor,equip,natureza,fixado=False):
         raise HTTPException(409,"Uma versao deste modelo ja foi aplicada")
     db.execute("INSERT INTO pcm.os_checklist_modelo(os_id,modelo_id,aplicado_por) VALUES (%s,%s,%s)",(os_id,mid,user["id"]))
     total=db.execute("""
-        INSERT INTO pcm.os_checklist_item(os_id,modelo_item_id,ordem,descricao,tipo,obrigatorio)
-        SELECT %s,i.id,b.base+row_number() OVER(ORDER BY i.ordem,i.id),i.descricao,i.tipo,i.obrigatorio
+        INSERT INTO pcm.os_checklist_item(os_id,modelo_item_id,ordem,descricao,tipo,obrigatorio,horas_previstas)
+        SELECT %s,i.id,b.base+row_number() OVER(ORDER BY i.ordem,i.id),i.descricao,i.tipo,i.obrigatorio,i.horas_previstas
         FROM pcm.checklist_modelo_item i CROSS JOIN
           (SELECT COALESCE(max(ordem),0) AS base FROM pcm.os_checklist_item WHERE os_id=%s) b
         WHERE i.modelo_id=%s
@@ -1133,7 +1160,7 @@ def modelos(user=Depends(authenticated)):
             FROM pcm.checklist_modelo m LEFT JOIN pcm.setor s ON s.id=m.setor_id
             LEFT JOIN pcm.equipamento e ON e.id=m.equipamento_id
             LEFT JOIN LATERAL (
-                SELECT jsonb_agg(jsonb_build_object('descricao',descricao,'obrigatorio',obrigatorio,'tipo',tipo) ORDER BY ordem,id) AS itens
+                SELECT jsonb_agg(jsonb_build_object('descricao',descricao,'obrigatorio',obrigatorio,'tipo',tipo,'horas_previstas',horas_previstas) ORDER BY ordem,id) AS itens
                 FROM pcm.checklist_modelo_item WHERE modelo_id=m.id
             ) i ON true
             WHERE %s OR m.ativo
@@ -1158,8 +1185,8 @@ def salvar_modelo(db,body,user,anterior=None):
     """,(nome,body.setor_id,body.equipamento_id,body.natureza,versao,familia,user["id"])).fetchone()
     if familia is None:db.execute("UPDATE pcm.checklist_modelo SET familia_id=id WHERE id=%s",(row["id"],))
     with db.cursor() as cur:
-        cur.executemany("INSERT INTO pcm.checklist_modelo_item(modelo_id,ordem,descricao,tipo,obrigatorio) VALUES (%s,%s,%s,'CONFIRMACAO',%s)",
-                        [(row["id"],i+1,x.descricao.strip(),x.obrigatorio) for i,x in enumerate(body.itens)])
+        cur.executemany("INSERT INTO pcm.checklist_modelo_item(modelo_id,ordem,descricao,tipo,obrigatorio,horas_previstas) VALUES (%s,%s,%s,'CONFIRMACAO',%s,%s)",
+                        [(row["id"],i+1,x.descricao.strip(),x.obrigatorio,x.horas_previstas) for i,x in enumerate(body.itens)])
     return row
 
 @router.post("/modelos",status_code=201)
@@ -1336,9 +1363,9 @@ def preventiva_gerar(ator=None):
                 dates=db.execute("""SELECT (%s::date+%s::time) AT TIME ZONE 'America/Sao_Paulo' AS inicio""",(p["proxima_data"],p["horario"])).fetchone()
                 start=dates["inicio"];end=start+timedelta(minutes=p["duracao_min"])
                 row=db.execute("""INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,natureza,prioridade,
-                   status,previsto_inicio,previsto_fim,horas_previstas,criado_por,atualizado_por)
-                   VALUES (%s,%s,%s,%s,'PREVENTIVA',%s,'PROGRAMADA',%s,%s,%s,%s,%s) RETURNING id""",
-                   (p["nome"],p["descricao"] or p["nome"],p["equipamento_id"],p["setor_id"],p["prioridade"],start,end,(Decimal(p["duracao_min"])/60).quantize(Decimal("0.01")),user["id"],user["id"])).fetchone()
+                   status,previsto_inicio,previsto_fim,criado_por,atualizado_por)
+                   VALUES (%s,%s,%s,%s,'PREVENTIVA',%s,'PROGRAMADA',%s,%s,%s,%s) RETURNING id""",
+                   (p["nome"],p["descricao"] or p["nome"],p["equipamento_id"],p["setor_id"],p["prioridade"],start,end,user["id"],user["id"])).fetchone()
                 oid=row["id"]
                 os_salvar_responsaveis(db,oid,[(t["id"],"TECNICO") for t in tech])
                 aplicar_modelo(db,oid,p["modelo_id"],user,p["setor_id"],p["equipamento_id"],"PREVENTIVA",fixado=True)
