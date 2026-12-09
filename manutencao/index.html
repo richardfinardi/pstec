@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PCM | PSTEC</title>
+<link rel="icon" href="../logo.png">
+<style>
+:root{color-scheme:light;--bg:#edf2f7;--panel:#fff;--text:#14243b;--muted:#62738a;--border:#dbe3ee;--blue:#003b96;--accent:#7cbd20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 'Segoe UI',system-ui,sans-serif}header{background:var(--blue);color:white;padding:14px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0}header img{width:85px;max-height:42px;object-fit:contain;background:white;padding:5px;border-radius:6px}header strong{display:block;font-size:17px}header small{opacity:.85}main{max-width:1100px;margin:0 auto;padding:32px 20px}.box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;box-shadow:0 8px 30px #1229470c}.login{max-width:430px;margin:7vh auto}.eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:var(--blue)}h1{font-size:26px;margin:8px 0}p{color:var(--muted)}label{display:block;font-weight:600;margin:18px 0 5px}input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}button{border:0;border-radius:8px;background:var(--blue);color:white;font:inherit;font-weight:650;cursor:pointer;padding:12px 18px}button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #74a6ff;outline-offset:2px}.full{width:100%;margin-top:20px}.error{color:#b91c1c;font-size:13px;min-height:20px;margin-top:12px}.bar{margin-left:auto;display:flex;align-items:center;gap:12px}.bar button{border:1px solid #ffffff66;background:transparent;padding:6px 12px}.badge{display:inline-block;background:#e9f5d8;color:#386414;font-weight:650;padding:5px 10px;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:20px}.module{border:1px solid var(--border);padding:16px;border-radius:10px}.module strong{display:block}.module small{color:var(--muted)}[hidden]{display:none!important}@media(max-width:500px){header{padding:12px;gap:8px}header img{width:65px}header strong{font-size:15px}main{padding:18px 12px}.box{padding:20px}.bar span{display:none}.login{margin:4vh auto}}
+</style>
+</head>
+<body>
+<header><img src="../logo.png" alt="PSTEC"><div><strong>PCM | PSTEC</strong><small>Gestão de manutenção</small></div><div class="bar" id="userBar" hidden><span id="userName"></span><button id="logout" type="button">Sair</button></div></header>
+<main>
+<section class="box login" id="loginView">
+<div class="eyebrow">Acesso independente</div><h1>Controle de manutenção</h1><p>Entre com seu usuário do PCM.</p>
+<form id="loginForm"><label for="login">Usuário</label><input id="login" autocomplete="username" required maxlength="100" autocapitalize="none"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required maxlength="256"><button class="full" id="submit" type="submit">Entrar</button><div id="message" role="status" class="error"></div></form>
+</section>
+<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><p>Autenticação validada. Os módulos operacionais serão habilitados conforme a implantação.</p><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><div class="module"><strong>Equipamentos</strong><small>Em implantação</small></div><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><div class="module"><strong>Usuários e permissões</strong><small>Em implantação</small></div></div></section>
+</main>
+<script>
+'use strict';
+const API='https://pstec.consultoriarf.net/pcm';
+const KEY='pstec_pcm_session_v1';
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem(KEY)||'';
+async function request(path, options={}){
+  const headers={...options.headers};
+  if(token)headers.Authorization='Bearer '+token;
+  let response;
+  try{response=await fetch(API+path,{...options,headers,cache:'no-store',credentials:'omit'});}
+  catch(e){throw new Error('Não foi possível conectar à API PCM. Verifique a conexão e a configuração CORS.');}
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){const err=new Error(typeof data.detail==='string'?data.detail:'Falha na comunicação (HTTP '+response.status+').');err.status=response.status;throw err;}
+  return data;
+}
+function showLogin(message=''){
+  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
+}
+function showHome(user){
+  $('loginView').hidden=true;$('home').hidden=false;$('userBar').hidden=false;
+  $('welcome').textContent='Bem-vindo, '+user.nome;
+  $('userName').textContent=user.nome;$('role').textContent=user.perfil;
+  $('modules').hidden=user.perfil!=='GESTOR';
+}
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('submit').disabled=true;$('message').textContent='';
+  try{
+    const data=await request('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('login').value.trim(),senha:$('senha').value})});
+    token=data.access_token;sessionStorage.setItem(KEY,token);$('senha').value='';
+    showHome(await request('/auth/me'));
+  }catch(err){showLogin(err.message);}
+  finally{$('submit').disabled=false;}
+});
+$('logout').addEventListener('click',async()=>{
+  try{await request('/auth/logout',{method:'POST'});showLogin();}
+  catch(err){showLogin('Sessão removida deste navegador. Não foi possível confirmar a revogação no servidor.');}
+});
+if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
+</script>
+</body></html>
