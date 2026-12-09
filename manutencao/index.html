@@ -9,6 +9,7 @@
 <style>
 :root{color-scheme:light;--bg:#edf2f7;--panel:#fff;--text:#14243b;--muted:#62738a;--border:#dbe3ee;--blue:#003b96;--accent:#7cbd20}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 'Segoe UI',system-ui,sans-serif}header{background:var(--blue);color:white;padding:14px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0}header img{width:85px;max-height:42px;object-fit:contain;background:white;padding:5px;border-radius:6px}header strong{display:block;font-size:17px}header small{opacity:.85}main{max-width:1100px;margin:0 auto;padding:32px 20px}.box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;box-shadow:0 8px 30px #1229470c}.login{max-width:430px;margin:7vh auto}.eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:var(--blue)}h1{font-size:26px;margin:8px 0}p{color:var(--muted)}label{display:block;font-weight:600;margin:18px 0 5px}input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}button{border:0;border-radius:8px;background:var(--blue);color:white;font:inherit;font-weight:650;cursor:pointer;padding:12px 18px}button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #74a6ff;outline-offset:2px}.full{width:100%;margin-top:20px}.error{color:#b91c1c;font-size:13px;min-height:20px;margin-top:12px}.bar{margin-left:auto;display:flex;align-items:center;gap:12px}.bar button{border:1px solid #ffffff66;background:transparent;padding:6px 12px}.badge{display:inline-block;background:#e9f5d8;color:#386414;font-weight:650;padding:5px 10px;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:20px}.module{border:1px solid var(--border);padding:16px;border-radius:10px}.module strong{display:block}.module small{color:var(--muted)}[hidden]{display:none!important}@media(max-width:500px){header{padding:12px;gap:8px}header img{width:65px}header strong{font-size:15px}main{padding:18px 12px}.box{padding:20px}.bar span{display:none}.login{margin:4vh auto}}
+.user-module{text-align:left;background:var(--panel);color:var(--text);font-weight:400}.user-module:hover{border-color:var(--blue)}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.table-wrap{overflow-x:auto;margin-top:18px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid var(--border)}th{font-size:12px;color:var(--muted)}td button,.secondary{background:#e5edf8;color:var(--blue);padding:7px 12px}select{font:inherit;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);width:100%}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.active-check{width:auto;margin-right:8px}.feedback{min-height:24px;margin-top:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -18,8 +19,21 @@
 <div class="eyebrow">Acesso independente</div><h1>Controle de manutenção</h1><p>Entre com seu usuário do PCM.</p>
 <form id="loginForm"><label for="login">Usuário</label><input id="login" autocomplete="username" required maxlength="100" autocapitalize="none"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required maxlength="256"><button class="full" id="submit" type="submit">Entrar</button><div id="message" role="status" class="error"></div></form>
 </section>
-<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><p>Autenticação validada. Os módulos operacionais serão habilitados conforme a implantação.</p><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><div class="module"><strong>Equipamentos</strong><small>Em implantação</small></div><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><div class="module"><strong>Usuários e permissões</strong><small>Em implantação</small></div></div></section>
-</main>
+<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><p>Autenticação validada. Os módulos operacionais serão habilitados conforme a implantação.</p><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><div class="module"><strong>Equipamentos</strong><small>Em implantação</small></div><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
+<section id="usersView" class="box" hidden>
+<div class="toolbar"><div><div class="eyebrow">Parametrizações</div><h1>Usuários e permissões</h1></div><button id="backHome" class="secondary" type="button">Voltar</button></div>
+<p>Usuários exclusivos do PCM, sem vínculo com o CPS.</p>
+<div class="toolbar"><button id="newUser" type="button">Novo usuário</button><button id="reloadUsers" type="button" class="secondary">Atualizar</button></div>
+<div class="feedback" id="usersMessage" role="status"></div>
+<form id="userForm" hidden><h2 id="formTitle">Novo usuário</h2><div class="form-grid">
+<div><label for="editNome">Nome</label><input id="editNome" required maxlength="150"></div>
+<div><label for="editLogin">Login</label><input id="editLogin" required maxlength="100" autocomplete="off"></div>
+<div><label for="editPerfil">Perfil</label><select id="editPerfil"><option value="SOLICITANTE">Solicitante</option><option value="TECNICO">Técnico</option><option value="LIDER">Líder</option><option value="GESTOR">Gestor</option></select></div>
+<div><label for="editSenha">Senha (mín. 4 caracteres)</label><input id="editSenha" type="password" minlength="4" maxlength="256" autocomplete="new-password"></div>
+</div><label id="activeLabel"><input class="active-check" type="checkbox" id="editAtivo" checked>Usuário ativo</label>
+<div class="actions"><button type="submit" id="saveUser">Salvar</button><button type="button" id="cancelUser" class="secondary">Cancelar</button></div></form>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="userRows"></tbody></table></div>
+</section></main>
 <script>
 'use strict';
 const API='https://pstec.consultoriarf.net/pcm';
@@ -37,7 +51,7 @@ async function request(path, options={}){
   return data;
 }
 function showLogin(message=''){
-  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
+  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('usersView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
 }
 function showHome(user){
   $('loginView').hidden=true;$('home').hidden=false;$('userBar').hidden=false;
@@ -58,6 +72,60 @@ $('logout').addEventListener('click',async()=>{
   try{await request('/auth/logout',{method:'POST'});showLogin();}
   catch(err){showLogin('Sessão removida deste navegador. Não foi possível confirmar a revogação no servidor.');}
 });
+
+let editingId=null;
+let currentUser=null;
+const originalShowHome=showHome;
+showHome=function(user){currentUser=user;originalShowHome(user);$('usersView').hidden=true;};
+function usersFeedback(message,isError=false){$('usersMessage').textContent=message;$('usersMessage').style.color=isError?'#b91c1c':'';}
+function editUser(u=null){
+  editingId=u?u.id:null;
+  $('formTitle').textContent=u?'Editar usuário':'Novo usuário';
+  $('editNome').value=u?.nome||'';$('editLogin').value=u?.login||'';
+  $('editPerfil').value=u?.perfil||'SOLICITANTE';$('editSenha').value='';
+  $('editSenha').required=!u;$('editSenha').placeholder=u?'Deixe em branco para manter a senha':'';
+  $('editAtivo').checked=u?u.ativo:true;$('activeLabel').hidden=!u;
+  $('editAtivo').disabled=!!u&&u.id===currentUser?.id;
+  $('editPerfil').disabled=!!u&&u.id===currentUser?.id;
+  $('userForm').hidden=false;$('editNome').focus();
+}
+async function loadUsers(){
+  usersFeedback('Carregando...');
+  try{
+    const rows=await request('/usuarios');
+    const body=$('userRows');body.replaceChildren();
+    for(const u of rows){
+      const tr=document.createElement('tr');
+      for(const val of [u.nome,u.login,u.perfil,u.ativo?'Ativo':'Inativo']){
+        const td=document.createElement('td');td.textContent=val;tr.append(td);
+      }
+      const td=document.createElement('td'),btn=document.createElement('button');btn.type='button';btn.textContent='Editar';btn.addEventListener('click',()=>editUser(u));td.append(btn);tr.append(td);body.append(tr);
+    }
+    usersFeedback(rows.length+' usuário(s)');
+  }catch(e){if(e.status===401){showLogin(e.message);return;}usersFeedback(e.message,true);}
+}
+$('openUsers').addEventListener('click',()=>{$('home').hidden=true;$('usersView').hidden=false;$('userForm').hidden=true;loadUsers();});
+$('backHome').addEventListener('click',()=>{$('usersView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('home').hidden=false;});
+$('newUser').addEventListener('click',()=>editUser());
+$('reloadUsers').addEventListener('click',loadUsers);
+$('cancelUser').addEventListener('click',()=>{$('userForm').hidden=true;$('editSenha').value='';});
+$('userForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('saveUser').disabled=true;
+  const id=editingId,pass=$('editSenha').value;
+  const data={nome:$('editNome').value.trim(),login:$('editLogin').value.trim(),perfil:$('editPerfil').value};
+  if(id!==null){data.ativo=$('editAtivo').checked;if(pass)data.senha=pass;}else data.senha=pass;
+  try{
+    const saved=await request('/usuarios'+(id===null?'':'/'+id),{method:id===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    $('userForm').hidden=true;$('editSenha').value='';
+    if(id===currentUser?.id){
+      try{currentUser=await request('/auth/me');$('userName').textContent=currentUser.nome;$('welcome').textContent='Bem-vindo, '+currentUser.nome;}
+      catch(e){showLogin('Dados atualizados. Entre novamente.');return;}
+    }
+    await loadUsers();usersFeedback('Usuário salvo com sucesso.');
+  }catch(e){if(e.status===401){showLogin(e.message);return;}usersFeedback(e.message,true);}
+  finally{$('saveUser').disabled=false;}
+});
+
 if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
 </script>
 </body></html>
