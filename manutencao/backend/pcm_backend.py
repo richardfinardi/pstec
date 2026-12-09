@@ -77,7 +77,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.6.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.6.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -637,7 +637,7 @@ def listar_os(response:Response,user=Depends(equipe_pcm)):
                 SELECT jsonb_agg(x.chamado_id ORDER BY x.chamado_id) AS chamados FROM pcm.os_chamado x WHERE x.os_id=o.id
             ) c ON true
             LEFT JOIN LATERAL (
-                SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL) AS respondidos
+                SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL AND resultado IS NOT NULL AND resultado<>'NAO_EXECUTADA') AS respondidos
                 FROM pcm.os_checklist_item WHERE os_id=o.id
             ) k ON true
             WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel=%s)
@@ -793,8 +793,8 @@ def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(equ
     with connect() as db:
         old=os_acesso(db,os_id,user,True)
         os_editar_aberta(old)
-        if old["status"]!="EM_EXECUCAO":
-            raise HTTPException(409,"Checklist disponivel durante a execucao")
+        if old["status"]=="AGUARDANDO_VALIDACAO":
+            raise HTTPException(409,"Retorne a OS para execucao antes de alterar o checklist")
         row=db.execute("""
             UPDATE pcm.os_checklist_item SET resultado=%s,observacao=%s,
             respondido_por=CASE WHEN %s::text IS NULL THEN NULL ELSE %s END,
