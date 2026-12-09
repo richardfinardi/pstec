@@ -404,7 +404,7 @@ const osDate=v=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyl
 function osMsg(t,bad=false){$('osMsg').textContent=t;$('osMsg').style.color=bad?'#b91c1c':'';}
 function osDMsg(t,bad=false){$('osDialogMsg').textContent=t;$('osDialogMsg').style.color=bad?'#b91c1c':'';}
 function osError(e,inDialog=false){if(e.status===401){showLogin(e.message);return;} (inDialog?osDMsg:osMsg)(e.message,true);}
-function osAllowed(o){return (osTransitions[o.status]||[]).filter(st=>((st!=='FINALIZADA'&&o.status!=='AGUARDANDO_VALIDACAO')||osIsManager())&&(st==='CANCELADA'?hasPerm('os_cancelar'):hasPerm('os_mover'))&&(!['A_PLANEJAR','PROGRAMADA'].includes(st)||hasPerm('os_programar')));}
+function osAllowed(o){return (osTransitions[o.status]||[]).filter(st=>{const key=st==='FINALIZADA'?'os_validar':st==='CANCELADA'?'os_cancelar':o.status==='AGUARDANDO_VALIDACAO'&&st==='EM_EXECUCAO'?'os_retornar_validacao':'os_mover';return hasPerm(key)&&(!['A_PLANEJAR','PROGRAMADA'].includes(st)||hasPerm('os_programar'));});}
 function osOptions(sel,items,all){const old=sel.value;sel.replaceChildren(new Option(all,''));for(const [id,nome] of items)sel.append(new Option(nome,String(id)));if([...sel.options].some(o=>o.value===old))sel.value=old;}
 function osFilterChoices(){
  const sectors=new Map(),people=new Map();for(const o of osRows){sectors.set(o.setor_id,o.setor);for(const u of o.responsaveis)people.set(u.id,u.nome);}
@@ -434,7 +434,7 @@ function osCard(body,o){
 function osRenderBoard(){
  const board=$('osBoard');board.replaceChildren();const rows=osFiltered();
  for(const [st,label] of Object.entries(osStatusLabels)){
-   if(['FINALIZADA','CANCELADA'].includes(st)&&!$('osClosed').checked&& !osIsManager())continue;
+   if(st==='FINALIZADA'&&!$('osClosed').checked&&!hasPerm('os_validar'))continue;if(st==='CANCELADA'&&!$('osClosed').checked&&!hasPerm('os_cancelar'))continue;
    // Gestor tem destino de encerramento visivel mesmo quando os cards encerrados estao ocultos.
    const col=osEl(board,'section',null,'os-col');col.style.setProperty('--col',osColors[st]);
    const head=osEl(col,'div',null,'os-col-head');osEl(head,'span',label);const group=rows.filter(o=>o.status===st);osEl(head,'span',String(group.length),'os-col-count');
@@ -595,7 +595,7 @@ async function permLoad(){
    const tr=body.insertRow();tr.insertCell().textContent=p.nome;
    for(const role of ['GESTOR',...permRoles]){const td=tr.insertCell(),ck=document.createElement('input');ck.type='checkbox';ck.checked=!!permMatrix.perfis[role][p.id];ck.disabled=role==='GESTOR';ck.dataset.role=role;ck.dataset.key=p.id;ck.setAttribute('aria-label',role+' · '+p.nome);td.append(ck);}
   }
-  for(const title of ['Gerenciar usuários','Gerenciar permissões','Validar e encerrar OS','Retornar OS da validação']){const tr=body.insertRow();tr.insertCell().textContent=title;for(const role of ['GESTOR',...permRoles]){const td=tr.insertCell();const ck=document.createElement('input');ck.type='checkbox';ck.checked=role==='GESTOR';ck.disabled=true;td.append(ck);}}
+  for(const title of ['Gerenciar usuários','Gerenciar permissões']){const tr=body.insertRow();tr.insertCell().textContent=title;for(const role of ['GESTOR',...permRoles]){const td=tr.insertCell();const ck=document.createElement('input');ck.type='checkbox';ck.checked=role==='GESTOR';ck.disabled=true;td.append(ck);}}
   permFeedback('');$('permsSave').disabled=false;
  }catch(e){if(e.status===401)showLogin(e.message);else permFeedback(e.message,true);}
 }
