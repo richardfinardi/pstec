@@ -1221,15 +1221,18 @@ def preventivas(user=Depends(authenticated)):
             SELECT p.*,s.nome AS setor,e.nome AS equipamento,m.nome AS modelo,m.versao AS modelo_versao,m.ativo AS modelo_ativo,
               COALESCE(t.tecnicos,'[]'::jsonb) AS tecnicos,
               COALESCE(h.total,0) AS total,COALESCE(h.finalizadas,0) AS finalizadas,COALESCE(h.no_prazo,0) AS no_prazo,
-              COALESCE(h.vencidas,0) AS vencidas,COALESCE(h.canceladas,0) AS canceladas
+              COALESCE(h.vencidas,0) AS vencidas,COALESCE(h.canceladas,0) AS canceladas,
+              COALESCE(h.devidas,0) AS devidas,COALESCE(h.cumpridas,0) AS cumpridas
             FROM pcm.preventiva_plano p JOIN pcm.setor s ON s.id=p.setor_id
             LEFT JOIN pcm.equipamento e ON e.id=p.equipamento_id
             JOIN pcm.checklist_modelo m ON m.id=p.modelo_id
             LEFT JOIN LATERAL(SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome,'ativo',u.ativo,'perfil',u.perfil) ORDER BY u.nome) AS tecnicos
               FROM pcm.preventiva_tecnico t JOIN pcm.usuario u ON u.id=t.usuario_id WHERE t.plano_id=p.id)t ON true
             LEFT JOIN LATERAL(SELECT count(*) AS total,count(*) FILTER(WHERE o.status='FINALIZADA') AS finalizadas,
-              count(*) FILTER(WHERE o.status='FINALIZADA' AND o.fim_real<=o.previsto_fim) AS no_prazo,
-              count(*) FILTER(WHERE o.status NOT IN ('FINALIZADA','CANCELADA') AND o.previsto_fim<now()) AS vencidas,
+              count(*) FILTER(WHERE o.status='FINALIZADA' AND o.fim_real<=x.previsto_fim_original) AS no_prazo,
+              count(*) FILTER(WHERE o.status NOT IN ('FINALIZADA','CANCELADA') AND x.previsto_fim_original<now()) AS vencidas,
+              count(*) FILTER(WHERE x.previsto_fim_original<=now()) AS devidas,
+              count(*) FILTER(WHERE x.previsto_fim_original<=now() AND o.status='FINALIZADA' AND o.fim_real<=x.previsto_fim_original) AS cumpridas,
               count(*) FILTER(WHERE o.status='CANCELADA') AS canceladas
               FROM pcm.preventiva_ocorrencia x JOIN pcm.ordem_servico o ON o.id=x.os_id WHERE x.plano_id=p.id)h ON true
             ORDER BY p.ativo DESC,p.proxima_data,p.nome
@@ -1319,7 +1322,7 @@ def preventiva_gerar(ator=None):
                 oid=row["id"]
                 os_salvar_responsaveis(db,oid,[(t["id"],"TECNICO") for t in tech])
                 aplicar_modelo(db,oid,p["modelo_id"],user,p["setor_id"],p["equipamento_id"],"PREVENTIVA",fixado=True)
-                db.execute("INSERT INTO pcm.preventiva_ocorrencia(plano_id,data_prevista,os_id,modelo_id) VALUES (%s,%s,%s,%s)",(pid,p["proxima_data"],oid,p["modelo_id"]))
+                db.execute("INSERT INTO pcm.preventiva_ocorrencia(plano_id,data_prevista,os_id,modelo_id,previsto_fim_original) VALUES (%s,%s,%s,%s,%s)",(pid,p["proxima_data"],oid,p["modelo_id"],end))
                 os_evento(db,oid,user,"EDICAO",f"Geracao {'manual' if ator else 'automatica'} do plano preventivo #{pid}, vencimento {p['proxima_data']}")
                 db.execute("UPDATE pcm.preventiva_plano SET proxima_data=%s,ultimo_erro=NULL WHERE id=%s",(proxima,pid))
             result["geradas"].append(oid)
