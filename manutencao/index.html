@@ -406,7 +406,7 @@ let osRows=[],osTab='kanban',osDragId=null,osEditId=null,osOriginChamado=null,os
 const osIsManager=()=>currentUser?.perfil==='GESTOR';
 const osCanPlan=()=>hasPerm('os_programar');
 const osClosed=o=>['FINALIZADA','CANCELADA'].includes(o.status);
-const osDate=v=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—';
+const osDate=v=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'medium'}):'—';
 function osMsg(t,bad=false){$('osMsg').textContent=t;$('osMsg').style.color=bad?'#b91c1c':'';}
 function osDMsg(t,bad=false){$('osDialogMsg').textContent=t;$('osDialogMsg').style.color=bad?'#b91c1c':'';}
 function osError(e,inDialog=false){if(e.status===401){showLogin(e.message);return;} (inDialog?osDMsg:osMsg)(e.message,true);}
@@ -598,7 +598,7 @@ function osHistories(box,o,hist,events,linked){
    }
  }
  const log=osEl(box,'section',null,'ch-history');osEl(log,'h3','HISTÓRICO DA OS');
- const history=[...hist.map(h=>({date:h.data_evento,user:h.usuario,title:(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo],text:''})),...events.filter(e=>e.tipo!=='OBSERVACAO').map(e=>({date:e.criado_em,user:e.usuario_nome,title:({EDICAO:'Edição da OS',PROGRAMACAO:'Alteração de programação',STATUS:'Justificativa de movimentação',VINCULO:'Vinculação de chamado'})[e.tipo]||e.tipo,text:e.texto}))].sort((a,b)=>new Date(b.date)-new Date(a.date));
+ const history=[...hist.map(h=>({id:h.id,source:0,date:h.data_evento,user:h.usuario,title:(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo],text:''})),...events.filter(e=>e.tipo!=='OBSERVACAO').map(e=>({id:e.id,source:1,date:e.criado_em,user:e.usuario_nome,title:({EDICAO:'Edição da OS',PROGRAMACAO:'Alteração de programação',STATUS:'Justificativa de movimentação',VINCULO:'Vinculação de chamado',CHECKLIST:'Checklist'})[e.tipo]||e.tipo,text:e.texto}))].sort((a,b)=>new Date(b.date)-new Date(a.date)||b.source-a.source||b.id-a.id);
  for(const [index,h] of history.entries()){const row=historyNote(log,index);osEl(row,'div',h.user+' · '+osDate(h.date),'note-meta');osEl(row,'strong',h.title);if(h.text)osEl(row,'div',h.text,'note-text');}
 }
 
