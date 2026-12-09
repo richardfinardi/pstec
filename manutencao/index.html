@@ -35,6 +35,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 
 .plan-top{margin-top:0}.plan-tools{margin:10px 0}.plan-summary{font-size:13px;font-weight:650;background:#edf3fc;color:#003b96;padding:10px;border-radius:6px;margin:8px 0}.plan-next{font-weight:750;color:#003b96;margin:5px 0}.plan-inline,.plan-apply{display:flex;gap:6px;align-items:center}.plan-inline>*{min-width:0}.plan-apply{margin:5px 0 9px}.plan-apply button{white-space:nowrap}.model-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:5px;align-items:center;margin:6px 0}.model-required{display:flex;gap:4px;align-items:center;margin:0!important;white-space:nowrap;font-size:12px}.model-required input{width:auto}.model-item button{padding:6px 9px;font-size:12px}.plan-hist-row{display:flex;justify-content:space-between;gap:7px;align-items:center;border-bottom:1px solid var(--border);padding:7px 0}.plan-card details summary{cursor:pointer;color:var(--blue);font-weight:650}.plan-card ol{padding-left:24px;margin:6px 0}.plan-card .badge{white-space:nowrap}.plan-card .actions{margin-top:6px}
 @media screen and (max-width:700px){.model-item{grid-template-columns:1fr auto auto auto}.model-item>input{grid-column:1/-1}.plan-summary{font-size:12px;padding:7px}.plan-apply{flex-wrap:wrap}.plan-apply select{flex:1;min-width:150px}.plan-apply button{font-size:12px}.plan-tools{margin:6px 0}}
+.prev-model-new{margin-top:5px;width:100%;text-align:center;font-size:13px;padding:6px 9px}#prevModelDialog .cad-form{margin:0;background:white;border:0;padding:0}#prevModelDialogMsg{color:#b91c1c;font-size:13px;padding-top:0}#prevModelDialogMsg:empty{display:none}#prevModelDialog h2{margin:0}#prevModelDialog .cad-form>h2{font-size:15px;margin-bottom:5px}#prevModelDialog .model-item>input{min-width:0}
 </style>
 </head>
 <body>
@@ -65,17 +66,18 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <label for="planningSearch">Pesquisar</label><input id="planningSearch" placeholder="Nome, equipamento, setor ou modelo">
 <div id="modelPanel" hidden>
 <div class="toolbar plan-tools"><button type="button" id="modelNew">Novo modelo</button><label class="os-person"><input type="checkbox" id="modelOld"> Exibir versões anteriores</label></div>
-<form id="modelForm" class="cad-form" hidden><h2 id="modelFormTitle">Novo modelo</h2>
+<div id="modelFormSlot"><form id="modelForm" class="cad-form" hidden><h2 id="modelFormTitle">Novo modelo</h2>
 <div class="form-grid"><div><label for="modelName">Nome do modelo</label><input id="modelName" required maxlength="200"></div><div><label for="modelSector">Setor (opcional)</label><select id="modelSector"></select></div><div><label for="modelEquip">Equipamento (opcional)</label><select id="modelEquip"></select></div><div><label for="modelNature">Natureza (opcional)</label><select id="modelNature"><option value="">Todas</option><option>CORRETIVA</option><option>PREVENTIVA</option><option>PREDITIVA</option><option>MELHORIA</option><option>INSTALACAO</option><option>INSPECAO</option></select></div></div>
 <h3>Atividades</h3><div id="modelItems"></div><div class="actions"><button type="button" class="secondary" id="modelAddItem">Adicionar atividade</button></div><div class="actions"><button type="submit" id="modelSave">Salvar modelo</button><button type="button" class="secondary" id="modelCancel">Cancelar</button></div></form>
-<div id="modelRows"></div></div>
+</div><div id="modelRows"></div></div>
 <div id="prevPanel" hidden><div class="toolbar plan-tools"><div class="actions plan-top"><button type="button" id="prevNew">Novo plano</button><button type="button" class="secondary" id="prevGenerate">Gerar OS pendentes</button></div></div><div id="prevSummary" class="plan-summary"></div>
 <form id="prevForm" class="cad-form" hidden><h2 id="prevTitle">Novo plano preventivo</h2><div class="form-grid">
-<div><label for="prevName">Nome do plano</label><input id="prevName" required maxlength="200"></div><div><label for="prevSector">Setor</label><select id="prevSector" required></select></div><div><label for="prevEquip">Equipamento (opcional)</label><select id="prevEquip"></select></div><div><label for="prevModel">Modelo de checklist</label><select id="prevModel" required></select></div><div><label for="prevPriority">Prioridade</label><select id="prevPriority"><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div>
+<div><label for="prevName">Nome do plano</label><input id="prevName" required maxlength="200"></div><div><label for="prevSector">Setor</label><select id="prevSector" required></select></div><div><label for="prevEquip">Equipamento (opcional)</label><select id="prevEquip"></select></div><div><label for="prevModel">Modelo de checklist</label><select id="prevModel" required></select><button type="button" id="prevModelNew" class="secondary prev-model-new" hidden>+ Cadastrar checklist</button></div><div><label for="prevPriority">Prioridade</label><select id="prevPriority"><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div>
 <div><label for="prevInterval">Repetir a cada</label><div class="plan-inline"><input id="prevInterval" type="number" min="1" max="3650" required><select id="prevUnit"><option value="DIAS">Dias</option><option value="SEMANAS">Semanas</option><option value="MESES">Meses</option><option value="ANOS">Anos</option></select></div></div>
 <div><label for="prevDate">Primeira / próxima manutenção</label><input id="prevDate" type="date" required></div><div><label for="prevTime">Horário previsto</label><input id="prevTime" type="time" required></div><div><label for="prevDuration">Duração prevista (minutos)</label><input id="prevDuration" type="number" min="1" max="10080" required></div><div><label for="prevLead">Gerar OS com antecedência (dias)</label><input id="prevLead" type="number" min="0" max="365" required></div><div><label>Técnicos responsáveis</label><div id="prevTech" class="os-people"></div></div></div>
 <label for="prevDesc">Descrição / instruções</label><textarea id="prevDesc" maxlength="10000"></textarea><label class="os-person"><input type="checkbox" id="prevActive" checked> Plano ativo (geração automática)</label><div class="actions"><button type="submit" id="prevSave">Salvar plano</button><button type="button" id="prevCancel" class="secondary">Cancelar</button></div></form>
 <div id="prevRows"></div></div></section>
+<dialog id="prevModelDialog" class="os-dialog"><div class="os-dhead"><h2>Cadastrar checklist</h2><button id="prevModelDialogClose" type="button" class="secondary">Fechar</button></div><div class="os-dbody" id="prevModelDialogBody"></div><div class="os-dbody" id="prevModelDialogMsg" role="alert"></div></dialog>
 <section class="box" id="equipView" hidden>
 <div class="toolbar"><div><div class="eyebrow">Cadastros</div><h1>Equipamentos e setores</h1></div><button type="button" id="equipBack" class="secondary">Voltar</button></div>
 <div class="cad-tabs" role="tablist" aria-label="Cadastros"><button type="button" id="equipTab" role="tab" aria-selected="true" aria-controls="equipPanel">Equipamentos <span id="equipTabCount"></span></button><button type="button" id="sectorToggle" role="tab" aria-selected="false" aria-controls="sectorPanel">Setores <span id="sectorTabCount"></span></button></div>
@@ -127,7 +129,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="qr.js?v=090"></script>
-<script src="planning.js?v=091"></script>
+<script src="planning.js?v=092"></script>
 <script>
 'use strict';
 const API='https://pstec.consultoriarf.net/pcm';
@@ -145,7 +147,7 @@ async function request(path, options={}){
   return data;
 }
 function showLogin(message=''){
-  qrStop();for(const id of ['qrScanDialog','qrEntryDialog','qrPrintDialog'])if($(id).open)$(id).close();
+  qrStop();for(const id of ['qrScanDialog','qrEntryDialog','qrPrintDialog','prevModelDialog'])if($(id).open)$(id).close();
   $('planningView').hidden=true;token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('permsView').hidden=true;$('chamadosView').hidden=true;$('osView').hidden=true;if($('osDialog').open)$('osDialog').close();$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
 }
 function renderUserIdentity(user){
