@@ -63,9 +63,10 @@ function matRow(parent,n,refresh){
  osEl(left,'div','Solicitado por '+n.criado_nome+' · '+osDate(n.criado_em)+(n.revisado_nome?' · Revisado por '+n.revisado_nome:''),'os-meta');
  if(n.observacao)osEl(left,'div',n.observacao,'ch-desc');if(n.motivo)osEl(left,'div',n.motivo,'ch-desc');
  if(n.status==='AGUARDANDO_ALMOXARIFADO')osEl(left,'div','Solicitar saída avulsa no CPS, informando OS '+n.os_id+' no campo U_OS_MANUTENCAO. Não é uma reserva nem uma baixa.','os-meta');
- if(n.status==='APROVADA_PENDENTE_CPS')osEl(left,'div','Aprovada no PCM. Nenhuma SC criada no CPS nesta versão.','os-meta');
+ if(n.status==='APROVADA_PENDENTE_CPS')osEl(left,'div',n.integracao_erro||'Aprovada no PCM. Aguardando envio ao CPS.','os-meta');
  if(n.cps_solicitacao)osEl(left,'div','SC #'+n.cps_solicitacao,'os-meta');
  const actions=osEl(row,'div',null,'mat-actions');
+ if(n.status==='APROVADA_PENDENTE_CPS'&&hasPerm('materiais_aprovar')){const b=osEl(actions,'button','Enviar ao CPS','secondary');b.type='button';b.onclick=async()=>{b.disabled=true;try{const r=await request('/materiais/necessidades/'+n.id+'/enviar-cps',{method:'POST'});await refresh();if(r.erro)alert(r.erro);else if(r.cps_solicitacao)alert('SC #'+r.cps_solicitacao+' gerada no CPS.');}catch(e){alert(e.message);}finally{b.disabled=false;}};}
  if(n.status==='PENDENTE'&&!['FINALIZADA','CANCELADA'].includes(n.os_status)){
   if(hasPerm('materiais_aprovar')){const b=osEl(actions,'button','Conferir');b.type='button';b.onclick=()=>matReview(n,refresh);}
   else if(n.criado_por===currentUser?.id&&hasPerm('materiais_solicitar')){const b=osEl(actions,'button','Cancelar','secondary');b.type='button';b.onclick=async()=>{const motivo=prompt('Motivo do cancelamento:');if(!motivo?.trim())return;b.disabled=true;try{await request('/materiais/necessidades/'+n.id,planJSON({acao:'CANCELAR',motivo},'PATCH'));await refresh();}catch(e){alert(e.message);}finally{b.disabled=false;}};}
@@ -83,7 +84,7 @@ async function matReviewSave(acao){
  if(acao==='APROVAR'&&!$('matReviewForm').reportValidity())return;
  const motivo=$('matReviewReason').value.trim();if(acao==='REJEITAR'&&!motivo){$('matReviewMsg').textContent='Informe o motivo da rejeição.';return;}
  $('matApprove').disabled=true;$('matReject').disabled=true;
- try{await request('/materiais/necessidades/'+n.id,planJSON({acao,quantidade:acao==='APROVAR'?$('matReviewQty').value:null,destino:$('matReviewDest').value,necessidade_em:$('matReviewDate').value,motivo},'PATCH'));$('matReviewDialog').close();await matReviewRefresh?.();}catch(e){$('matReviewMsg').textContent=e.message;}finally{$('matApprove').disabled=false;$('matReject').disabled=false;}
+ try{const r=await request('/materiais/necessidades/'+n.id,planJSON({acao,quantidade:acao==='APROVAR'?$('matReviewQty').value:null,destino:$('matReviewDest').value,necessidade_em:$('matReviewDate').value,motivo},'PATCH'));$('matReviewDialog').close();await matReviewRefresh?.();if(r.erro)alert('Aprovada no PCM, mas não enviada ao CPS: '+r.erro);else if(r.cps_solicitacao)alert('SC #'+r.cps_solicitacao+' gerada no CPS.');}catch(e){$('matReviewMsg').textContent=e.message;}finally{$('matApprove').disabled=false;$('matReject').disabled=false;}
 }
 async function matOsSection(box,o){
  if(!hasPerm('materiais_ver'))return;
