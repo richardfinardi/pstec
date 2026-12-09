@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.7"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.8"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1824,6 +1824,40 @@ def material_reenviar(mid:int,user=Depends(authenticated)):
         os_acesso(db,n["os_id"],user)
     return material_enviar_cps(mid,user)
 
+
+@router.post("/materiais/necessidades/{mid}/excluir-falha")
+def material_excluir_falha(mid:int,user=Depends(authenticated)):
+    material_acesso(user,"materiais_aprovar");exigir(user,"os_ver")
+    with connect() as db:
+        # Mesmo lock usado pelo envio: nao excluir durante uma gravacao CPS.
+        n=db.execute("SELECT os_id FROM pcm.material_necessidade WHERE id=%s",(mid,)).fetchone()
+        if not n:raise HTTPException(404,"Necessidade nao encontrada")
+        os_acesso(db,n["os_id"],user)
+        if not db.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS ok",("pcm-envio-sc:"+str(mid),)).fetchone()["ok"]:
+            raise HTTPException(409,"Envio em andamento. Atualize a tela.")
+        n=db.execute("SELECT * FROM pcm.material_necessidade WHERE id=%s FOR UPDATE",(mid,)).fetchone()
+        if not n:raise HTTPException(404,"Necessidade nao encontrada")
+        if n["status"]!="APROVADA_PENDENTE_CPS" or n["destino"]!="COMPRA" or not n["integracao_erro"] or n["cps_solicitacao"] is not None:
+            raise HTTPException(409,"Somente pendencias de compra com erro e sem SC podem ser excluidas")
+        if n["integracao_tentativa_em"] is not None:
+            raise HTTPException(409,"Envio anterior sem confirmacao. Reconcilie a SC antes de excluir.")
+        # Conferencia somente leitura no CPS, por empresa e identificador nativo.
+        key=n["integracao_id"];guid=uuid.UUID(str(key)).hex.upper()[:15];marker=f"[PCM:{key}]"
+        try:
+            with cps_connect() as cps:
+                found=cps.execute("""SELECT 1 FROM public.tsol_max
+                    WHERE cod_empresa=%s AND (upper(trim(guid_linha))=%s OR left(COALESCE(obs,''),%s)=%s)
+                    LIMIT 1""",(n["cod_empresa"],guid,len(marker),marker)).fetchone()
+        except Exception:
+            logging.getLogger("pcm").exception("Falha na conferencia CPS da necessidade %s",mid)
+            raise HTTPException(503,"Nao foi possivel confirmar ausencia de SC no CPS. Nenhum registro excluido.")
+        if found:raise HTTPException(409,"Existe item de SC no CPS para esta necessidade. Reconcilie antes de excluir.")
+        motivo="Excluida do PCM apos falha de integracao"
+        db.execute("""UPDATE pcm.material_necessidade SET status='CANCELADA',
+            revisado_por=%s,revisado_em=now(),motivo=%s WHERE id=%s""",(user["id"],motivo,mid))
+        material_evento(db,mid,user,"EXCLUSAO_FALHA",{"anterior":n,"status":"CANCELADA","motivo":motivo})
+        os_evento(db,n["os_id"],user,"EDICAO",f"Necessidade #{mid} excluida do acompanhamento apos falha de integracao. Nenhuma SC localizada no CPS. Erro: {n['integracao_erro']}")
+        return {"id":mid,"status":"CANCELADA"}
 
 @router.patch("/materiais/necessidades/{mid}")
 def material_revisar(mid:int,body:MaterialRevisao,user=Depends(authenticated)):
