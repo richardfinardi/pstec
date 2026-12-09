@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.4"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.5"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1523,8 +1523,9 @@ def setup_cps_compras():
     with psycopg.connect(**cfg,row_factory=dict_row,connect_timeout=5) as db:
         rows=db.execute("SELECT cod_empresa,tabela,valor FROM public.tgenerat WHERE tabela=\'TSOL_MAT\'||cod_empresa::text ORDER BY cod_empresa").fetchall()
         if not rows:raise RuntimeError("Nenhum contador TSOL_MAT por empresa localizado")
-        db.execute("SELECT chave FROM pcm_integracao.solicitacao LIMIT 1")
-        for table,priv in (("public.tgenerat","UPDATE"),("public.tsol_mat","INSERT"),("public.tsol_max","INSERT"),("public.tsol_max","UPDATE"),("pcm_integracao.solicitacao","INSERT")):
+        db.execute("SELECT u_os_manutencao FROM public.tsol_mat LIMIT 0")
+        db.execute("SELECT guid_linha,obs FROM public.tsol_max LIMIT 0")
+        for table,priv in (("public.tgenerat","UPDATE"),("public.tsol_mat","INSERT"),("public.tsol_max","INSERT"),("public.tsol_max","UPDATE")):
             if not db.execute("SELECT has_table_privilege(current_user,%s,%s) AS ok",(table,priv)).fetchone()["ok"]:
                 raise RuntimeError("Permissao ausente: "+table+" "+priv)
         for row in rows:print("Empresa",row["cod_empresa"],row["tabela"],"contador:",row["valor"])
@@ -1532,93 +1533,134 @@ def setup_cps_compras():
     CPS_COMPRAS_CONFIG.write_text(json.dumps(cfg,indent=2),encoding="utf-8")
     print("Integracao habilitada." if cfg["habilitado"] else "Integracao desabilitada.")
 
-def cps_criar_solicitacao(n,qty,dt,user,solicitante,prioridade):
-    # A chave duravel e a SC sao gravadas na MESMA transacao CPS.
-    # Repeticao apos timeout/queda recupera a SC anterior, sem nova numeracao.
-    key=n["integracao_id"];empresa=n["cod_empresa"];contador="TSOL_MAT"+str(empresa)
-    with cps_compras_connect() as db:
-        material_empresa(db,empresa)
-        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",(str(key),))
-        old=db.execute("SELECT * FROM pcm_integracao.solicitacao WHERE chave=%s",(key,)).fetchone()
-        if old:
-            if old["cod_empresa"]!=empresa or old["os_pcm"]!=n["os_id"] or old["necessidade_pcm"]!=n["id"]:
-                raise HTTPException(409,"Chave de integracao incompatível")
-            if not db.execute("SELECT 1 FROM public.tsol_mat WHERE cod_empresa=%s AND codigo=%s AND u_os_manutencao=%s",(empresa,old["cod_solicitacao"],n["os_id"])).fetchone():
-                raise HTTPException(409,"SC anteriormente gerada nao encontrada; conferir no CPS")
-            return old["cod_solicitacao"]
-        if n["tipo"]!="MATERIAL" or not n["cod_produto"]:
-            raise HTTPException(422,"Geracao automatica ainda restrita a material cadastrado. Servico ou material sem cadastro exige validacao da regra CPS.")
-        p=db.execute("""SELECT * FROM public.tproduto WHERE cod_empresa=%s AND codigo=%s AND COALESCE(inativo,0)=0 FOR SHARE""",(empresa,n["cod_produto"])).fetchone()
-        if not p:raise HTTPException(422,"Material inativo ou inexistente")
-        un=(p["unidade"] or "").strip()
-        uc=(p["unidade_compra"] or un).strip()
-        fator=Decimal(str(p["fator_unid_conversao"] or 1))
-        if not un or un!=uc or fator!=1 or (p["cod_formato_mat"] or 0)!=0:
-            raise HTTPException(422,"Conversao de unidade ou formato especial ainda nao homologado")
-        if n["unidade"]!=un:
-            raise HTTPException(409,"Unidade alterada no CPS; revise a necessidade")
-        if not p["codigo_interno"] or not p["nome"] or not p["tipo_item"]:
-            raise HTTPException(422,"Cadastro CPS incompleto")
-        counter=db.execute("SELECT valor FROM public.tgenerat WHERE cod_empresa=%s AND tabela=%s FOR UPDATE",(empresa,contador)).fetchone()
-        if not counter or counter["valor"] is None:
-            raise HTTPException(409,"Contador nativo "+contador+" ausente")
-        last=db.execute("SELECT COALESCE(max(codigo),0) AS codigo FROM public.tsol_mat WHERE cod_empresa=%s",(empresa,)).fetchone()["codigo"]
-        if counter["valor"]<last:
-            raise HTTPException(409,"Contador CPS inferior a ultima SC; corrija no ERP antes de prosseguir")
-        codigo=db.execute("UPDATE public.tgenerat SET valor=valor+1 WHERE cod_empresa=%s AND tabela=%s RETURNING valor",(empresa,contador)).fetchone()["valor"]
-        status=db.execute("SELECT nome FROM public.tsta_sol WHERE cod_empresa=%s AND codigo=10",(empresa,)).fetchone()
-        if not status or not status["nome"]:raise HTTPException(409,"Status inicial 10 ausente no CPS")
-        guid=uuid.uuid4().hex.upper()[:15]
-        # O CPS usa GUIDs de 15 caracteres; o indice do item admite ate 50.
-        if db.execute("SELECT 1 FROM public.tsol_max WHERE cod_empresa=%s AND guid_linha=%s",(empresa,guid)).fetchone():
-            raise HTTPException(409,"GUID ja existente; tente novamente")
-        sol=("PCM "+solicitante)[:60];usuario=("PCM "+user["nome"])[:30]
-        obs=f"PCM OS #{n['os_id']} | Necessidade #{n['id']} | Solicitante: {solicitante} | Aprovado por: {user['nome']}"
-        if n.get("observacao"):obs+=" | "+n["observacao"]
-        db.execute("""INSERT INTO public.tsol_mat(cod_empresa,codigo,solicitante,dt_solicitacao,dt_necessidade,
-          cod_status,status,cod_solicitacao,cancelado,em_alteracao,exportado,u_os_manutencao,obs)
-          VALUES (%s,%s,%s,(now() AT TIME ZONE 'America/Sao_Paulo')::date,%s,10,%s,0,0,0,0,%s,%s)""",
-          (empresa,codigo,sol,dt,status["nome"],n["os_id"],obs.encode("utf-8")))
-        fields={"cod_empresa":empresa,"cod_solicitacao":codigo,"guid_linha":guid,
-          "cod_produto":p["codigo"],"cod_interno":p["codigo_interno"],"produto":p["nome"],
-          "qtde":qty,"qtde_compra":qty,"unidade":uc,"unidade_est":un,"fator_unid_conversao":1,
-          "situacao":"PENDENTE","pioridade":prioridade,"usuario":usuario,"solicitante":"",
-          "cod_deposito":1,"dt_necessidade":dt,"cancelado":0,"gerado_cotacao":0,"gerado_cot_parc":0,
-          "qtde_comprometida":0,"qtde_entregue":0,"qtde_entregue_compromet":0,"tem_rastr_cancelado":0,
-          "tipo_item":p["tipo_item"],"tipo_controle":p["tipo_controle"],"metodo_repo_producao":p["metodo_reposicao"] or 0,
-          "cod_formato_mat":0,"tipo_qtde":0,"qtde_formato":1,"d1":0,"d2":0,"d3":0,"d4":0,"d5":0,
-          "peso_especifico":p["peso_especifico"] or 0,"codigo_na_fabrica":p["codigo_na_fabrica"] or "",
-          "referencia":p["referencia"] or "","cod_fabricante":p["cod_fabricante"] or 0,"fabricante":p["fabricante"] or "",
-          "cod_classificacao_fiscal":p["cod_classificacao_fiscal"] or "","classificacao_fiscal":p["classificacao_fiscal"] or "",
-          "info_adicional_compra":p["info_adicional_compra"] or "","obs":obs[:1998]}
-        db.execute("INSERT INTO public.tsol_max("+",".join(fields)+",dt_solicitacao) VALUES ("+
-            ",".join(["%s"]*len(fields))+",(now() AT TIME ZONE 'America/Sao_Paulo')::date)",tuple(fields.values()))
-        db.execute("INSERT INTO pcm_integracao.solicitacao(chave,cod_empresa,cod_solicitacao,os_pcm,necessidade_pcm,guid_item) VALUES (%s,%s,%s,%s,%s,%s)",
-            (key,empresa,codigo,n["os_id"],n["id"],guid))
+class CPSNaoGravado(Exception):
+    """Falha antes de solicitar COMMIT; a transacao CPS nao foi confirmada."""
+    def __init__(self,original):
+        self.original=original
+        super().__init__(str(original))
+
+def cps_criar_solicitacao(n,qty,dt,user,solicitante,prioridade,somente_recuperar=False):
+    # Se o COMMIT falhar, nao presumir rollback: recuperar a SC pela chave nativa.
+    executado=False
+    try:
+        with cps_compras_connect() as db:
+            codigo=cps_criar_solicitacao_tx(db,n,qty,dt,user,solicitante,prioridade,somente_recuperar)
+            executado=True
         return codigo
+    except Exception as exc:
+        if not executado:
+            raise CPSNaoGravado(exc) from exc
+        raise
+
+def cps_criar_solicitacao_tx(db,n,qty,dt,user,solicitante,prioridade,somente_recuperar):
+    key=n["integracao_id"];empresa=n["cod_empresa"];contador="TSOL_MAT"+str(empresa)
+    # Mesma chave a cada tentativa, no GUID nativo de 15 caracteres.
+    # O UUID completo na observacao nativa distingue eventual colisao.
+    guid=uuid.UUID(str(key)).hex.upper()[:15]
+    marker=f"[PCM:{key}]"
+    material_empresa(db,empresa)
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",("pcm-sc:"+str(key),))
+    matches=db.execute("""SELECT m.cod_solicitacao,m.cod_produto,m.guid_linha,m.obs,s.u_os_manutencao
+      FROM public.tsol_max m LEFT JOIN public.tsol_mat s
+       ON s.cod_empresa=m.cod_empresa AND s.codigo=m.cod_solicitacao
+      WHERE m.cod_empresa=%s AND m.guid_linha=%s""",(empresa,guid)).fetchall()
+    if not matches and somente_recuperar:
+        matches=db.execute("""SELECT m.cod_solicitacao,m.cod_produto,m.guid_linha,m.obs,s.u_os_manutencao
+          FROM public.tsol_mat s JOIN public.tsol_max m
+           ON m.cod_empresa=s.cod_empresa AND m.cod_solicitacao=s.codigo
+          WHERE s.cod_empresa=%s AND s.u_os_manutencao=%s AND left(COALESCE(m.obs,''),%s)=%s""",
+          (empresa,n["os_id"],len(marker),marker)).fetchall()
+    if matches:
+        if len(matches)!=1 or not (matches[0]["obs"] or "").startswith(marker) or matches[0]["u_os_manutencao"]!=n["os_id"] or matches[0]["cod_produto"]!=n["cod_produto"]:
+            raise HTTPException(409,"Identificacao da SC conflitante. Conferir no CPS; nenhuma nova SC foi criada.")
+        return matches[0]["cod_solicitacao"]
+    if somente_recuperar:
+        raise HTTPException(409,"Envio anterior sem confirmacao e SC nao localizada pelo identificador. Conferir no CPS antes de qualquer nova solicitacao.")
+    if n["tipo"]!="MATERIAL" or not n["cod_produto"]:
+        raise HTTPException(422,"Geracao automatica ainda restrita a material cadastrado. Servico ou material sem cadastro exige validacao da regra CPS.")
+    p=db.execute("""SELECT * FROM public.tproduto WHERE cod_empresa=%s AND codigo=%s AND COALESCE(inativo,0)=0 FOR SHARE""",(empresa,n["cod_produto"])).fetchone()
+    if not p:raise HTTPException(422,"Material inativo ou inexistente")
+    un=(p["unidade"] or "").strip()
+    uc=(p["unidade_compra"] or un).strip()
+    fator=Decimal(str(p["fator_unid_conversao"] or 1))
+    if not un or un!=uc or fator!=1 or (p["cod_formato_mat"] or 0)!=0:
+        raise HTTPException(422,"Conversao de unidade ou formato especial ainda nao homologado")
+    if n["unidade"]!=un:
+        raise HTTPException(409,"Unidade alterada no CPS; revise a necessidade")
+    if not p["codigo_interno"] or not p["nome"] or not p["tipo_item"]:
+        raise HTTPException(422,"Cadastro CPS incompleto")
+    counter=db.execute("SELECT valor FROM public.tgenerat WHERE cod_empresa=%s AND tabela=%s FOR UPDATE",(empresa,contador)).fetchone()
+    if not counter or counter["valor"] is None:
+        raise HTTPException(409,"Contador nativo "+contador+" ausente")
+    last=db.execute("SELECT COALESCE(max(codigo),0) AS codigo FROM public.tsol_mat WHERE cod_empresa=%s",(empresa,)).fetchone()["codigo"]
+    if counter["valor"]<last:
+        raise HTTPException(409,"Contador CPS inferior a ultima SC; corrija no ERP antes de prosseguir")
+    codigo=db.execute("UPDATE public.tgenerat SET valor=valor+1 WHERE cod_empresa=%s AND tabela=%s RETURNING valor",(empresa,contador)).fetchone()["valor"]
+    status=db.execute("SELECT nome FROM public.tsta_sol WHERE cod_empresa=%s AND codigo=10",(empresa,)).fetchone()
+    if not status or not status["nome"]:raise HTTPException(409,"Status inicial 10 ausente no CPS")
+    sol=("PCM "+solicitante)[:60];usuario=("PCM "+user["nome"])[:30]
+    obs=f"PCM OS #{n['os_id']} | Necessidade #{n['id']} | Solicitante: {solicitante} | Aprovado por: {user['nome']}"
+    if n.get("observacao"):obs+=" | "+n["observacao"]
+    db.execute("""INSERT INTO public.tsol_mat(cod_empresa,codigo,solicitante,dt_solicitacao,dt_necessidade,
+      cod_status,status,cod_solicitacao,cancelado,em_alteracao,exportado,u_os_manutencao,obs)
+      VALUES (%s,%s,%s,(now() AT TIME ZONE 'America/Sao_Paulo')::date,%s,10,%s,0,0,0,0,%s,%s)""",
+      (empresa,codigo,sol,dt,status["nome"],n["os_id"],obs.encode("utf-8")))
+    fields={"cod_empresa":empresa,"cod_solicitacao":codigo,"guid_linha":guid,
+      "cod_produto":p["codigo"],"cod_interno":p["codigo_interno"],"produto":p["nome"],
+      "qtde":qty,"qtde_compra":qty,"unidade":uc,"unidade_est":un,"fator_unid_conversao":1,
+      "situacao":"PENDENTE","pioridade":prioridade,"usuario":usuario,"solicitante":"",
+      "cod_deposito":1,"dt_necessidade":dt,"cancelado":0,"gerado_cotacao":0,"gerado_cot_parc":0,
+      "qtde_comprometida":0,"qtde_entregue":0,"qtde_entregue_compromet":0,"tem_rastr_cancelado":0,
+      "tipo_item":p["tipo_item"],"tipo_controle":p["tipo_controle"],"metodo_repo_producao":p["metodo_reposicao"] or 0,
+      "cod_formato_mat":0,"tipo_qtde":0,"qtde_formato":1,"d1":0,"d2":0,"d3":0,"d4":0,"d5":0,
+      "peso_especifico":p["peso_especifico"] or 0,"codigo_na_fabrica":p["codigo_na_fabrica"] or "",
+      "referencia":p["referencia"] or "","cod_fabricante":p["cod_fabricante"] or 0,"fabricante":p["fabricante"] or "",
+      "cod_classificacao_fiscal":p["cod_classificacao_fiscal"] or "","classificacao_fiscal":p["classificacao_fiscal"] or "",
+      "info_adicional_compra":p["info_adicional_compra"] or "","obs":(marker+" "+obs)[:1998]}
+    db.execute("INSERT INTO public.tsol_max("+",".join(fields)+",dt_solicitacao) VALUES ("+
+        ",".join(["%s"]*len(fields))+",(now() AT TIME ZONE 'America/Sao_Paulo')::date)",tuple(fields.values()))
+    return codigo
+
 
 def material_enviar_cps(mid,user):
-    # A aprovacao local ja foi confirmada antes do envio. Bloqueia o item PCM durante envio.
+    # Lock de sessao PCM permanece apos o commit da marca de tentativa.
+    # Somente uma chamada por necessidade pode iniciar a gravacao.
     try:
         with connect() as db:
+            if not db.execute("SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS ok",("pcm-envio-sc:"+str(mid),)).fetchone()["ok"]:
+                return {"id":mid,"status":"APROVADA_PENDENTE_CPS","erro":"Envio em andamento; atualize a tela"}
             n=db.execute("SELECT * FROM pcm.material_necessidade WHERE id=%s FOR UPDATE",(mid,)).fetchone()
             if not n:raise HTTPException(404,"Necessidade nao encontrada")
+            o=os_acesso(db,n["os_id"],user)
             if n["status"]=="ENVIADA_CPS":return {"id":mid,"status":n["status"],"cod_empresa":n["cod_empresa"],"cps_solicitacao":n["cps_solicitacao"]}
             if n["status"]!="APROVADA_PENDENTE_CPS" or n["destino"]!="COMPRA":
                 raise HTTPException(409,"Necessidade nao aprovada para compra")
-            o=os_acesso(db,n["os_id"],user)
             solicitante=db.execute("SELECT nome FROM pcm.usuario WHERE id=%s",(n["criado_por"],)).fetchone()["nome"]
-            codigo=cps_criar_solicitacao(n,n["quantidade"],n["necessidade_em"],user,solicitante,o["prioridade"])
+            recuperar=n["integracao_tentativa_em"] is not None
+            db.execute("UPDATE pcm.material_necessidade SET integracao_tentativa_em=COALESCE(integracao_tentativa_em,now()) WHERE id=%s",(mid,))
+            db.commit()
+            try:
+                codigo=cps_criar_solicitacao(n,n["quantidade"],n["necessidade_em"],user,solicitante,o["prioridade"],somente_recuperar=recuperar)
+            except Exception as exc:
+                original=exc.original if isinstance(exc,CPSNaoGravado) else exc
+                msg=str(original.detail) if isinstance(original,HTTPException) else "Falha na integracao CPS. Consulte o log da API."
+                if not isinstance(original,HTTPException):logging.getLogger("pcm").exception("Envio CPS necessidade %s",mid)
+                if isinstance(exc,CPSNaoGravado) and not recuperar:
+                    db.execute("UPDATE pcm.material_necessidade SET integracao_erro=%s,integracao_tentativa_em=NULL WHERE id=%s",(msg,mid))
+                else:
+                    db.execute("UPDATE pcm.material_necessidade SET integracao_erro=%s WHERE id=%s",(msg,mid))
+                return {"id":mid,"status":"APROVADA_PENDENTE_CPS","erro":msg}
             db.execute("UPDATE pcm.material_necessidade SET status='ENVIADA_CPS',cps_solicitacao=%s,integracao_erro=NULL WHERE id=%s",(codigo,mid))
             material_evento(db,mid,user,"ENVIADA_CPS",{"solicitacao":codigo})
             os_evento(db,n["os_id"],user,"EDICAO",f"Necessidade #{mid}: SC CPS #{codigo} gerada (empresa {n['cod_empresa']})")
             return {"id":mid,"status":"ENVIADA_CPS","cod_empresa":n["cod_empresa"],"cps_solicitacao":codigo}
-    except Exception as exc:
-        msg=str(exc.detail) if isinstance(exc,HTTPException) else "Falha na integracao CPS. Consulte o log da API e tente novamente."
-        if not isinstance(exc,HTTPException):logging.getLogger("pcm").exception("Envio CPS necessidade %s",mid)
-        with connect() as db:
-            db.execute("UPDATE pcm.material_necessidade SET integracao_erro=%s WHERE id=%s AND status='APROVADA_PENDENTE_CPS'",(msg,mid))
-        return {"id":mid,"status":"APROVADA_PENDENTE_CPS","erro":msg}
+    except HTTPException:
+        raise
+    except Exception:
+        logging.getLogger("pcm").exception("Falha PCM ao reconciliar necessidade %s",mid)
+        # Se houve commit no CPS, a marca persistida obriga a reconciliacao,
+        # nunca uma segunda gravacao automatica.
+        return {"id":mid,"status":"APROVADA_PENDENTE_CPS","erro":"Falha ao confirmar envio no PCM. Atualize e tente reconciliar o envio."}
 
 @router.post("/materiais/necessidades/{mid}/enviar-cps")
 def material_reenviar(mid:int,user=Depends(authenticated)):
