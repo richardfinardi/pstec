@@ -71,7 +71,7 @@ def gestor(user=Depends(authenticated)):
     return user
 
 
-PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",[]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar OS atribuídas / Kanban",["LIDER","TECNICO"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",[]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",[]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_lideres","Ordens de serviço","Alterar líderes responsáveis",[]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",[]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",[]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",[]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",[]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",[]]]
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_lideres","Ordens de serviço","Alterar líderes responsáveis",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]]]
 PERMISSAO_IDS={p[0] for p in PERMISSOES}
 PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
 
@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.7.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.7.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -627,7 +627,7 @@ def os_acesso(db,os_id,user,lock=False):
         WHERE o.id=%s AND (%s OR EXISTS(
             SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s AND r.papel=%s
         ))
-    """+(" FOR UPDATE OF o" if lock else ""),(os_id,user["perfil"]=="GESTOR",user["id"],user["perfil"])).fetchone()
+    """+(" FOR UPDATE OF o" if lock else ""),(os_id,pode(user,"os_todas"),user["id"],user["perfil"])).fetchone()
     if not row:
         raise HTTPException(404,"OS nao encontrada")
     return row
@@ -727,7 +727,7 @@ def listar_os(response:Response,user=Depends(authenticated)):
             WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel=%s)
             ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
                      o.previsto_fim NULLS LAST,o.id DESC
-        """,(user["perfil"]=="GESTOR",user["id"],user["perfil"])).fetchall()
+        """,(pode(user,"os_todas"),user["id"],user["perfil"])).fetchall()
 
 @router.post("/os",status_code=201)
 def criar_os(body:OSNova,user=Depends(authenticated)):
@@ -736,9 +736,9 @@ def criar_os(body:OSNova,user=Depends(authenticated)):
         if body.chamado_id is not None:
             exigir(user,"chamados_ver")
             verifica_acesso_chamado(db,body.chamado_id,user)
-        if user["perfil"]=="LIDER" and user["id"] not in body.lideres:
+        if not pode(user,"os_todas") and user["perfil"]=="LIDER" and user["id"] not in body.lideres:
             raise HTTPException(422,"Inclua seu usuario como lider da nova OS")
-        if user["perfil"]=="TECNICO" and user["id"] not in body.tecnicos:
+        if not pode(user,"os_todas") and user["perfil"]=="TECNICO" and user["id"] not in body.tecnicos:
             raise HTTPException(422,"Inclua seu usuario como tecnico da nova OS")
         if user["perfil"]=="SOLICITANTE":
             raise HTTPException(403,"Solicitante nao pode assumir OS")
@@ -801,10 +801,14 @@ def mover_os(os_id:int,body:OSStatusBody,user=Depends(authenticated)):
             return {"id":os_id,"status":atual}
         if novo not in OS_TRANSICOES.get(atual,set()):
             raise HTTPException(409,"Movimentacao nao permitida")
-        if (novo=="FINALIZADA" or atual=="AGUARDANDO_VALIDACAO") and user["perfil"]!="GESTOR":
-            raise HTTPException(403,"Validacao exclusiva do gestor")
-        if novo=="CANCELADA":exigir(user,"os_cancelar")
-        else:exigir(user,"os_mover")
+        if novo=="FINALIZADA":
+            exigir(user,"os_validar")
+        elif atual=="AGUARDANDO_VALIDACAO" and novo=="EM_EXECUCAO":
+            exigir(user,"os_retornar_validacao")
+        elif novo=="CANCELADA":
+            exigir(user,"os_cancelar")
+        else:
+            exigir(user,"os_mover")
         if novo in ("A_PLANEJAR","PROGRAMADA"):exigir(user,"os_programar")
         if novo=="PROGRAMADA" and not (old["previsto_inicio"] and old["previsto_fim"]):
             raise HTTPException(422,"Informe inicio e termino previstos")
