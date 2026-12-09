@@ -50,7 +50,7 @@ function planModelRender(){
 }
 function planRefreshModelOptions(pinned=null){planModelsOptions($('prevModel'),planningModels,$('prevSector').value,$('prevEquip').value,'PREVENTIVA',pinned,'Selecione o checklist');}
 function planPreventivaForm(p=null){
- planningEdit=p?.id??null;$('prevForm').reset();$('prevTitle').textContent=p?'Editar plano #'+p.id:'Novo plano preventivo';
+ planningEdit=p?.id??null;$('prevForm').reset();$('prevForm').dataset.originalDate=p?.proxima_data||'';$('prevTitle').textContent=p?'Editar plano #'+p.id:'Novo plano preventivo';
  $('prevName').value=p?.nome||'';$('prevDesc').value=p?.descricao||'';planSelect('prevSector',planningSectors.filter(x=>x.ativo),'Selecione',p?.setor_id);planEquipment('prevEquip',$('prevSector').value,p?.equipamento_id);
  $('prevModel').dataset.pinned=p?.modelo_id||'';planRefreshModelOptions(p?.modelo_id);$('prevModel').value=p?.modelo_id||'';
  $('prevPriority').value=p?.prioridade||'MEDIA';$('prevInterval').value=p?.intervalo??1;$('prevUnit').value=p?.unidade||'MESES';$('prevDate').value=p?.proxima_data||new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());$('prevTime').value=p?.horario?.slice(0,5)||'08:00';$('prevDuration').value=p?.duracao_min??60;$('prevLead').value=p?.antecedencia??7;$('prevActive').checked=p?.ativo??true;
@@ -119,7 +119,7 @@ function planningInit(){
  $('prevSector').onchange=()=>{planEquipment('prevEquip',$('prevSector').value,$('prevEquip').value);planRefreshModelOptions($('prevModel').dataset.pinned);};
  $('prevEquip').onchange=()=>{const e=planningEquip.find(x=>String(x.id)===$('prevEquip').value);if(e?.setor_id&&[...$('prevSector').options].some(x=>x.value===String(e.setor_id)))$('prevSector').value=e.setor_id;planRefreshModelOptions($('prevModel').dataset.pinned);};
  $('prevForm').onsubmit=async e=>{e.preventDefault();$('prevSave').disabled=true;try{
- const data={nome:$('prevName').value.trim(),descricao:$('prevDesc').value.trim(),setor_id:planId('prevSector'),equipamento_id:planId('prevEquip'),modelo_id:planId('prevModel'),prioridade:$('prevPriority').value,intervalo:Number($('prevInterval').value),unidade:$('prevUnit').value,proxima_data:$('prevDate').value,horario:$('prevTime').value,duracao_min:Number($('prevDuration').value),antecedencia:Number($('prevLead').value),tecnicos:osSelected('prevTech'),ativo:$('prevActive').checked};
+ const data={proxima_original:$('prevForm').dataset.originalDate||null,nome:$('prevName').value.trim(),descricao:$('prevDesc').value.trim(),setor_id:planId('prevSector'),equipamento_id:planId('prevEquip'),modelo_id:planId('prevModel'),prioridade:$('prevPriority').value,intervalo:Number($('prevInterval').value),unidade:$('prevUnit').value,proxima_data:$('prevDate').value,horario:$('prevTime').value,duracao_min:Number($('prevDuration').value),antecedencia:Number($('prevLead').value),tecnicos:osSelected('prevTech'),ativo:$('prevActive').checked};
  await request('/preventivas'+(planningEdit?'/'+planningEdit:''),planJSON(data,planningEdit?'PUT':'POST'));$('prevForm').hidden=true;await planningLoad();planMsg('Plano salvo.');}catch(err){planError(err);}finally{$('prevSave').disabled=false;}};
  $('prevGenerate').onclick=async()=>{$('prevGenerate').disabled=true;try{const r=await request('/preventivas/gerar',{method:'POST'});await planningLoad();planMsg(r.geradas.length+' OS gerada(s) · '+r.erros.length+' erro(s).',r.erros.length>0);}catch(e){planError(e);}finally{$('prevGenerate').disabled=false;}};
 }
