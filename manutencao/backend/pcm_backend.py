@@ -76,7 +76,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.3.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.3.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -316,6 +316,7 @@ def novo_equipamento(body:EquipamentoBody,user=Depends(gestor)):
 def editar_equipamento(equipamento_id:int,body:EquipamentoBody,user=Depends(gestor)):
     return save_equipamento(body,equipamento_id)
 
+
 @router.post("/equipamentos/sincronizar")
 def sincronizar_equipamentos(user=Depends(gestor)):
     if not CPS_CONFIG.exists():
@@ -326,12 +327,37 @@ def sincronizar_equipamentos(user=Depends(gestor)):
         raise HTTPException(503,"Falha na leitura do cadastro TMAQUINA. Verifique a conexao CPS.")
     valid=[]
     for row in rows:
-        if row["cps_empresa"] is None or row["cps_codigo"] is None:
-            raise HTTPException(409,"Cadastro CPS retornou maquina sem identificador")
-        valid.append((row["cps_empresa"],row["cps_codigo"],str(row["nome"] or "").strip() or ("Maquina "+row["cps_codigo"]),row["ativo"]))
-    if len({(x[0],x[1]) for x in valid})!=len(valid):
-        raise HTTPException(409,"Cadastro CPS retornou identificadores duplicados")
+        if row["cps_empresa"] != "1" or row["cps_codigo"] is None or not row["ativo"]:
+            raise HTTPException(409,"Atualize cps_maquinas.sql: somente maquinas ativas da empresa 1")
+        valid.append(("1",row["cps_codigo"],str(row["nome"] or "").strip() or ("Maquina "+row["cps_codigo"]),True))
+    if not valid:
+        raise HTTPException(409,"Nenhuma maquina ativa retornada. Sincronizacao interrompida.")
+    if len({x[1] for x in valid})!=len(valid):
+        raise HTTPException(409,"Cadastro CPS retornou codigos duplicados")
+    codigos=[x[1] for x in valid]
     with connect() as db:
+        db.execute("LOCK TABLE pcm.equipamento IN SHARE ROW EXCLUSIVE MODE")
+        # Nao remover equipamentos que ja tenham historico ou dados complementares.
+        protegidos = """(
+            num_nonnulls(e.tag,e.setor_id,e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade)>0
+            OR EXISTS(SELECT 1 FROM pcm.chamado c WHERE c.equipamento_id=e.id)
+            OR EXISTS(SELECT 1 FROM pcm.ordem_servico o WHERE o.equipamento_id=e.id)
+            OR EXISTS(SELECT 1 FROM pcm.checklist_modelo m WHERE m.equipamento_id=e.id)
+            OR EXISTS(SELECT 1 FROM pcm.anexo a WHERE a.equipamento_id=e.id)
+        )"""
+        duplicados=db.execute(
+            "SELECT count(*) AS total FROM pcm.equipamento e WHERE e.origem='CPS' AND e.cps_empresa<>'1' AND "+protegidos
+        ).fetchone()["total"]
+        if duplicados:
+            raise HTTPException(409,"Existem maquinas replicadas com dados ou historico. Nenhum registro alterado; necessario revisar os vinculos antes de consolidar.")
+        removidos=db.execute(
+            "DELETE FROM pcm.equipamento e WHERE e.origem='CPS' AND (e.cps_empresa<>'1' OR NOT(e.cps_codigo=ANY(%s::text[]))) AND NOT "+protegidos,
+            (codigos,)
+        ).rowcount
+        inativados=db.execute(
+            "UPDATE pcm.equipamento SET ativo=false WHERE origem='CPS' AND cps_empresa='1' AND NOT(cps_codigo=ANY(%s::text[])) AND ativo",
+            (codigos,)
+        ).rowcount
         with db.cursor() as cur:
             cur.executemany("""
                 INSERT INTO pcm.equipamento(origem,cps_empresa,cps_codigo,nome,ativo)
@@ -339,7 +365,7 @@ def sincronizar_equipamentos(user=Depends(gestor)):
                 ON CONFLICT (cps_empresa,cps_codigo) WHERE origem='CPS'
                 DO UPDATE SET nome=excluded.nome,ativo=excluded.ativo
             """,valid)
-    return {"total":len(valid),"ativos":sum(1 for x in valid if x[3]),"inativos":sum(1 for x in valid if not x[3])}
+    return {"total":len(valid),"ativos":len(valid),"inativos":0,"removidos":removidos,"inativados":inativados}
 
 def setup():
     if CONFIG.exists():
