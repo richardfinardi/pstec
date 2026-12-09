@@ -728,8 +728,10 @@ def listar_os(response:Response,user=Depends(authenticated)):
               COALESCE(r.responsaveis,'[]'::jsonb) AS responsaveis,
               COALESCE(c.chamados,'[]'::jsonb) AS chamados,
               COALESCE(k.total,0) AS checklist_total,COALESCE(k.respondidos,0) AS checklist_respondidos,
-              k.horas_total AS horas_checklist_previstas,COALESCE(k.horas_executadas,0) AS horas_checklist_executadas,
-              COALESCE(k.horas_nao_aplicaveis,0) AS horas_checklist_nao_aplicaveis,COALESCE(k.horas_pendentes,0) AS horas_checklist_pendentes,
+              k.horas_total AS horas_checklist_previstas,
+              CASE WHEN k.horas_total IS NOT NULL THEN COALESCE(k.horas_executadas,0) END AS horas_checklist_executadas,
+              CASE WHEN k.horas_total IS NOT NULL THEN COALESCE(k.horas_nao_aplicaveis,0) END AS horas_checklist_nao_aplicaveis,
+              CASE WHEN k.horas_total IS NOT NULL THEN COALESCE(k.horas_pendentes,0) END AS horas_checklist_pendentes,
               k.sem_previsao AS checklist_sem_previsao,
               p.plano_id AS preventiva_plano_id,p.data_prevista AS preventiva_data
             FROM pcm.ordem_servico o
