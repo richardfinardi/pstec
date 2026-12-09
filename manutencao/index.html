@@ -12,6 +12,7 @@
 .user-module{text-align:left;background:var(--panel);color:var(--text);font-weight:400}.user-module:hover{border-color:var(--blue)}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.table-wrap{overflow-x:auto;margin-top:18px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid var(--border)}th{font-size:12px;color:var(--muted)}td button,.secondary{background:#e5edf8;color:var(--blue);padding:7px 12px}select{font:inherit;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);width:100%}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.active-check{width:auto;margin-right:8px}.feedback{min-height:24px;margin-top:12px;color:var(--muted)}
 .brand-pair{display:flex;align-items:center;gap:14px;background:white;border-radius:10px;padding:9px 14px;flex-shrink:0}.brand-pair img{padding:0;background:transparent;border-radius:0;object-fit:contain;max-height:none;display:block}.brand-pair .brand-rf{width:185px;height:auto}.brand-pair .brand-pstec{width:125px;height:63px}.brand-divider{width:1px;height:38px;background:#dbe3ee}.header-title{min-width:0}header{z-index:20;gap:20px} @media(max-width:700px){header{flex-wrap:wrap;gap:10px;padding:10px 12px}.brand-pair{gap:8px;padding:5px 9px}.brand-pair .brand-rf{width:132px}.brand-pair .brand-pstec{width:90px;height:46px}.brand-divider{height:26px}.header-title{flex:1}.bar{margin-left:auto}} @media(max-width:420px){.header-title{flex-basis:calc(100% - 85px);order:2}.bar{order:3}.brand-pair{order:1}} 
 textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:12px;font:inherit;color:var(--text);background:var(--panel)}.check-row{display:flex;flex-wrap:wrap;gap:12px 22px}.check-row label{display:flex;align-items:center;gap:6px}.check-row input{width:auto}.ch-card{border:1px solid var(--border);border-left:4px solid #64748b;border-radius:8px;padding:14px;margin:10px 0;overflow-wrap:anywhere}.ch-card[data-status="ABERTO"]{border-left-color:#2563eb}.ch-card[data-status="EM_ANALISE"]{border-left-color:#d97706}.ch-card[data-status="VINCULADO"]{border-left-color:#16a34a}.ch-card[data-status="REJEITADO"],.ch-card[data-status="CANCELADO"]{border-left-color:#b91c1c}.ch-meta{font-size:13px;color:var(--muted);margin:5px 0}.ch-desc{white-space:pre-wrap;margin:10px 0}.ch-alert{color:#b91c1c;font-weight:650;font-size:13px}.ch-card .actions{margin-top:8px}.ch-card button{padding:6px 11px;font-size:13px}.ch-card .badge{background:#e5edf8;color:var(--blue)}
+.ch-history{border:1px solid var(--border);background:#f6f8fb;border-radius:10px;margin-top:14px;padding:14px}.ch-history h3{font-size:14px;margin:0}.ch-history .note{background:#fff;border:1px solid #cbd9e8;border-left:3px solid #2563eb;border-radius:8px;padding:10px 12px;margin:8px 0}.note-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}.ch-history textarea{min-height:80px}.ch-history .note-save{background:#008661;color:#fff}.ch-history .note-meta{font-size:12px;font-weight:650;color:var(--muted)}.ch-history .history-error{color:#b91c1c;font-size:13px}.history-open{margin-top:10px}
 </style>
 </head>
 <body>
@@ -249,6 +250,7 @@ function chRender(){
      const row=document.createElement('div');row.className='actions';card.append(row);
      for(const [st,label] of actions){const b=chElement(row,'button',label,'secondary');b.type='button';b.onclick=()=>chAction(c.id,st,b);}
    }
+   chHistory(card,c.id);
  }
  chFeedback(filtered.length+' chamado(s)');
 }
@@ -290,6 +292,41 @@ $('chForm').onsubmit=async e=>{
  $('chForm').hidden=true;$('chFilter').value='';$('chSearch').value='';await chLoad();chFeedback('Chamado #'+result.id+' aberto.');
  }catch(e){chError(e);}finally{$('chSave').disabled=false;}
 };
+
+
+function chHistory(card,id){
+ const toggle=chElement(card,'button','Histórico / observações','secondary history-open');
+ toggle.type='button';
+ const panel=document.createElement('section');panel.className='ch-history';panel.hidden=true;card.append(panel);
+ const head=document.createElement('div');head.className='toolbar';panel.append(head);
+ chElement(head,'h3','HISTÓRICO DO CHAMADO');
+ const reload=chElement(head,'button','Atualizar histórico','secondary');reload.type='button';
+ const notes=document.createElement('div');panel.append(notes);
+ const form=document.createElement('form');panel.append(form);
+ const label=chElement(form,'label','Nova observação');label.htmlFor='note-'+id;
+ const input=document.createElement('textarea');input.id='note-'+id;input.required=true;input.maxLength=10000;form.append(input);
+ const actions=document.createElement('div');actions.className='actions';form.append(actions);
+ const save=chElement(actions,'button','Salvar observação','note-save');save.type='submit';
+ const msg=chElement(panel,'div','','history-error');msg.setAttribute('role','status');
+ async function load(){
+   reload.disabled=true;msg.textContent='';
+   try{
+      const data=await request('/chamados/'+id+'/observacoes');notes.replaceChildren();
+      if(!data.length)chElement(notes,'div','Nenhuma observação registrada.','ch-meta');
+      for(const n of data){const item=document.createElement('div');item.className='note';notes.append(item);chElement(item,'div',n.usuario_nome+' · '+new Date(n.criado_em).toLocaleString('pt-BR'),'note-meta');chElement(item,'div',n.observacao,'note-text');}
+   }catch(e){if(e.status===401)showLogin(e.message);else msg.textContent=e.message;}
+   finally{reload.disabled=false;}
+ }
+ toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.textContent=panel.hidden?'Histórico / observações':'Ocultar histórico';if(!panel.hidden)load();};
+ reload.onclick=load;
+ form.onsubmit=async e=>{
+    e.preventDefault();const observacao=input.value.trim();if(!observacao)return;
+    save.disabled=true;msg.textContent='';
+    try{await request('/chamados/'+id+'/observacoes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({observacao})});input.value='';await load();}
+    catch(e){if(e.status===401)showLogin(e.message);else msg.textContent=e.message;}
+    finally{save.disabled=false;}
+ };
+}
 
 if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
 </script>
