@@ -295,6 +295,8 @@ class SetorBody(BaseModel):
 
 @router.get("/setores")
 def setores(user=Depends(authenticated)):
+    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar")):
+        raise HTTPException(403,"Cadastro indisponivel")
     with connect() as db:
         return db.execute("SELECT id,nome,ativo FROM pcm.setor WHERE ativo OR %s ORDER BY nome",(pode(user,"setor_editar"),)).fetchall()
 
@@ -316,11 +318,13 @@ def save_setor(body, setor_id=None):
 @router.post("/setores",status_code=201)
 def novo_setor(body:SetorBody,user=Depends(authenticated)):
     exigir(user,"setor_editar")
+    exigir(user,"equip_ver")
     return save_setor(body)
 
 @router.put("/setores/{setor_id}")
 def editar_setor(setor_id:int,body:SetorBody,user=Depends(authenticated)):
     exigir(user,"setor_editar")
+    exigir(user,"equip_ver")
     return save_setor(body,setor_id)
 
 class EquipamentoBody(BaseModel):
@@ -337,7 +341,11 @@ class EquipamentoBody(BaseModel):
 
 @router.get("/equipamentos")
 def equipamentos(user=Depends(authenticated)):
+    if not any(pode(user,k) for k in ("equip_ver","chamados_criar","os_criar","os_editar")):
+        raise HTTPException(403,"Cadastro indisponivel")
     with connect() as db:
+        if not pode(user,"equip_ver"):
+            return db.execute("SELECT id,nome,tag,setor_id,ativo FROM pcm.equipamento WHERE ativo ORDER BY nome,id").fetchall()
         return db.execute("""
             SELECT e.id,e.origem,e.cps_codigo,e.nome,e.tag,e.setor_id,
                    e.localizacao,e.fabricante,e.modelo,e.numero_serie,e.criticidade,e.ativo,e.responsavel,
@@ -373,17 +381,20 @@ def save_equipamento(body,equipamento_id=None):
 @router.post("/equipamentos",status_code=201)
 def novo_equipamento(body:EquipamentoBody,user=Depends(authenticated)):
     exigir(user,"equip_editar")
+    exigir(user,"equip_ver")
     return save_equipamento(body)
 
 @router.put("/equipamentos/{equipamento_id}")
 def editar_equipamento(equipamento_id:int,body:EquipamentoBody,user=Depends(authenticated)):
     exigir(user,"equip_editar")
+    exigir(user,"equip_ver")
     return save_equipamento(body,equipamento_id)
 
 
 @router.post("/equipamentos/sincronizar")
 def sincronizar_equipamentos(user=Depends(authenticated)):
     exigir(user,"equip_sync")
+    exigir(user,"equip_ver")
     if not CPS_CONFIG.exists():
         raise HTTPException(503,"Configure a conexao CPS no servidor antes de sincronizar")
     try:
