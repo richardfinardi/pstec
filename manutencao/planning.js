@@ -20,17 +20,22 @@ function planEquipment(id,sector,value=''){
 function planAddItem(item={}){
  const row=osEl($('modelItems'),'div',null,'model-item');
  const text=osEl(row,'input');text.placeholder='Descrição da atividade';text.required=true;text.maxLength=2000;text.value=item.descricao||'';text.setAttribute('aria-label','Descrição da atividade');
+ const hours=osEl(row,'input');hours.type='number';hours.min='0';hours.max='9999999999.99';hours.step='0.01';hours.placeholder='Horas (h)';hours.title='Horas previstas da atividade';hours.setAttribute('aria-label','Horas previstas da atividade');hours.className='model-hours';hours.value=item.horas_previstas??'';hours.oninput=planModelHours;row.addEventListener('input',planModelHours);
  const label=osEl(row,'label',null,'model-required');const ck=osEl(label,'input');ck.type='checkbox';ck.checked=item.obrigatorio!==false;label.append('Obrigatória');
  const up=osEl(row,'button','↑','secondary');up.type='button';up.title='Mover para cima';up.onclick=()=>{if(row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);};
  const down=osEl(row,'button','↓','secondary');down.type='button';down.title='Mover para baixo';down.onclick=()=>{if(row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);};
- const del=osEl(row,'button','Excluir','secondary');del.type='button';del.onclick=()=>row.remove();
+ const del=osEl(row,'button','Excluir','secondary');del.type='button';del.onclick=()=>{row.remove();planModelHours();};planModelHours();
+}
+function planModelHours(){
+ const fields=[...$('modelItems').querySelectorAll('.model-hours')],filled=fields.filter(f=>f.value!==''),total=filled.reduce((sum,f)=>sum+Number(f.value),0);
+ $('modelHoursTotal').textContent='Horas previstas: '+(filled.length?osHoursLabel(total):'—')+' · '+(fields.length-filled.length)+' atividade(s) sem previsão';
 }
 function planModelForm(m=null,copy=false){
  modelEdit=copy?null:m?.id??null;$('modelForm').reset();$('modelFormTitle').textContent=copy?'Duplicar modelo':m?'Nova versão de '+modelLabel(m):'Novo modelo';
  $('modelName').value=m?(m.nome+(copy?' - cópia':'')):'';
  planSelect('modelSector',planningSectors.filter(s=>s.ativo),'Qualquer setor',m?.setor_id);
  planEquipment('modelEquip',$('modelSector').value,m?.equipamento_id);
- $('modelNature').value=m?.natureza||'';$('modelItems').replaceChildren();for(const i of m?.itens||[{}])planAddItem(i);
+ $('modelNature').value=m?.natureza||'';$('modelItems').replaceChildren();for(const i of m?.itens||[{}])planAddItem(i);planModelHours();
  $('modelForm').hidden=false;$('modelName').focus();$('modelForm').scrollIntoView({block:'nearest'});
 }
 function planModelFromPreventiva(){
@@ -64,7 +69,7 @@ function planModelRender(){
   const card=osEl(target,'article',null,'ch-card plan-card');const head=osEl(card,'div',null,'toolbar');
   osEl(head,'strong',modelLabel(m));osEl(head,'span',m.ativo?'Ativo':latest.get(m.familia_id)===m.versao?'Inativo':'Versão anterior','badge');
   osEl(card,'div',[m.setor||'Todos os setores',m.equipamento||'Qualquer equipamento',m.natureza||'Todas as naturezas'].join(' · '),'ch-meta');
-  const det=osEl(card,'details');osEl(det,'summary',m.itens.length+' atividades');const ol=osEl(det,'ol');for(const i of m.itens)osEl(ol,'li',i.descricao+(i.obrigatorio?' *':''));
+  const det=osEl(card,'details');const filled=m.itens.filter(i=>i.horas_previstas!=null);osEl(det,'summary',m.itens.length+' atividades · '+(filled.length?osHoursLabel(filled.reduce((s,i)=>s+Number(i.horas_previstas),0)):'Sem previsão')+(filled.length<m.itens.length?' · '+(m.itens.length-filled.length)+' sem horas':''));const ol=osEl(det,'ol');for(const i of m.itens)osEl(ol,'li',i.descricao+(i.obrigatorio?' *':'')+' · '+osHoursLabel(i.horas_previstas));
   if(hasPerm('modelos_editar')){const a=osEl(card,'div',null,'actions');if(latest.get(m.familia_id)===m.versao){
    const b=osEl(a,'button','Nova versão','secondary');b.type='button';b.onclick=()=>planModelForm(m);
    const active=osEl(a,'button',m.ativo?'Desativar':'Ativar','secondary');active.type='button';active.onclick=async()=>{if(m.ativo&&!confirm('Desativar modelo para novas aplicações? Planos existentes manterão a versão vinculada.'))return;active.disabled=true;try{await request('/modelos/'+m.id+'/ativo',planJSON({ativo:!m.ativo},'PATCH'));await planningLoad();}catch(e){planError(e);}finally{active.disabled=false;}};
@@ -143,7 +148,7 @@ function planningInit(){
   const contextual=prevModelCreating,editing=modelEdit;$('modelSave').disabled=true;$('modelCancel').disabled=true;$('prevModelDialogClose').disabled=true;
   if(contextual)$('prevModelDialogMsg').textContent='';
   try{
-   const itens=[...$('modelItems').children].map(row=>({descricao:row.querySelector('input[type=text],input:not([type])').value.trim(),obrigatorio:row.querySelector('input[type=checkbox]').checked}));
+   const itens=[...$('modelItems').children].map(row=>({descricao:row.querySelector('input[type=text],input:not([type])').value.trim(),obrigatorio:row.querySelector('input[type=checkbox]').checked,horas_previstas:row.querySelector('.model-hours').value||null}));
    if(!itens.length||itens.some(i=>!i.descricao))throw Error('Informe pelo menos uma atividade válida.');
    const data={nome:$('modelName').value.trim(),setor_id:planId('modelSector'),equipamento_id:planId('modelEquip'),natureza:$('modelNature').value||null,itens};
    const saved=await request('/modelos'+(editing?'/'+editing:''),planJSON(data,editing?'PUT':'POST'));
