@@ -68,15 +68,15 @@ async function matCatalogOpen(o=null){
  try{const companies=await matCompaniesLoad();for(const c of companies)$('matEmpresa').append(new Option(c.cod_empresa+' - '+c.nome,String(c.cod_empresa)));if(companies.length===1)$('matEmpresa').value=String(companies[0].cod_empresa);await matCompanyChange();}catch(e){matError(e);}
 }
 function matDate(v){return v?String(v).slice(0,10).split('-').reverse().join('/'):'—';}
-function matRow(parent,n,refresh){
- const row=osEl(parent,'article',null,'mat-product');const left=osEl(row,'div');osEl(left,'strong','OS #'+n.os_id+' · '+matCompanyName(n.cod_empresa)+' · '+(n.cod_interno?n.cod_interno+' · ':'')+n.descricao);
- osEl(left,'div',matQty(n.quantidade)+' '+n.unidade+' · '+(n.destino==='ESTOQUE'?'Usar estoque':'Compra')+' · Necessidade: '+matDate(n.necessidade_em),'os-meta');
+function matRow(parent,n,refresh,inOS=false){
+ const row=osEl(parent,'article',null,'mat-product');const left=osEl(row,'div');osEl(left,'strong',(inOS?'':'OS #'+n.os_id+' · ')+(n.cod_interno?n.cod_interno+' · ':'')+n.descricao);
+ osEl(left,'div',matCompanyName(n.cod_empresa)+' · '+matQty(n.quantidade)+' '+n.unidade+' · '+(n.destino==='ESTOQUE'?'Usar estoque':'Compra')+' · Necessidade: '+matDate(n.necessidade_em),'os-meta');
  const st=osEl(left,'div',matStates[n.status]||n.status,'mat-state');st.dataset.state=n.status;
  osEl(left,'div','Solicitado por '+n.criado_nome+' · '+osDate(n.criado_em)+(n.revisado_nome?' · Revisado por '+n.revisado_nome:''),'os-meta');
  if(n.observacao)osEl(left,'div',n.observacao,'ch-desc');if(n.motivo)osEl(left,'div',n.motivo,'ch-desc');
  if(n.status==='AGUARDANDO_ALMOXARIFADO')osEl(left,'div','Solicitar saída avulsa no CPS, informando OS '+n.os_id+' no campo U_OS_MANUTENCAO. Não é uma reserva nem uma baixa.','os-meta');
  if(n.status==='APROVADA_PENDENTE_CPS')osEl(left,'div',n.integracao_erro||'Aprovada no PCM. Aguardando envio ao CPS.','os-meta');
- if(n.cps_solicitacao)osEl(left,'div','SC #'+n.cps_solicitacao+' · '+matCompanyName(n.cod_empresa),'os-meta');
+ if(n.cps_solicitacao)osEl(left,'div','SC #'+n.cps_solicitacao,'os-meta');
  const actions=osEl(row,'div',null,'mat-actions');
  if(n.status==='APROVADA_PENDENTE_CPS'&&hasPerm('materiais_aprovar')){const b=osEl(actions,'button','Enviar ao CPS','secondary');b.type='button';b.onclick=async()=>{b.disabled=true;try{const r=await request('/materiais/necessidades/'+n.id+'/enviar-cps',{method:'POST'});await refresh();if(r.erro)alert(r.erro);else if(r.cps_solicitacao)alert('SC #'+r.cps_solicitacao+' gerada no CPS.');}catch(e){alert(e.message);}finally{b.disabled=false;}};}
  if(n.status==='PENDENTE'&&!['FINALIZADA','CANCELADA'].includes(n.os_status)){
@@ -100,12 +100,47 @@ async function matReviewSave(acao){
 }
 async function matOsSection(box,o){
  if(!hasPerm('materiais_ver'))return;
- osEl(box,'h3','Materiais, estoque e compras');const actions=osEl(box,'div',null,'actions');
+ const actions=osEl(box,'div',null,'actions mat-os-actions');
  const b=osEl(actions,'button',hasPerm('materiais_solicitar')&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'?'Solicitar material / serviço':'Consultar estoque','secondary');b.type='button';b.onclick=()=>matCatalogOpen(o);
- const target=osEl(box,'div');const hist=osEl(box,'div');const refresh=async()=>{target.replaceChildren();try{if(!matCompanies.length)await matCompaniesLoad();const rows=await request('/materiais/necessidades?os_id='+o.id);for(const n of rows)matRow(target,n,refresh);if(!rows.length)osEl(target,'div','Nenhuma necessidade registrada.','os-meta');}catch(e){osEl(target,'div',e.message,'os-meta');}
- hist.replaceChildren();try{const data=await request('/os/'+o.id+'/materiais/cps');osEl(hist,'h4','Solicitações no CPS');for(const x of data.solicitacoes){const r=osEl(hist,'div',null,'os-line');osEl(r,'strong','SC #'+x.solicitacao+' · '+matCompanyName(x.cod_empresa)+' · '+x.descricao);osEl(r,'div',matQty(x.qtde)+' '+(x.unidade||'')+' · '+(x.situacao||x.status||'')+' · Entregue: '+(x.qtde_entregue==null?'—':matQty(x.qtde_entregue)),'os-meta');}if(!data.solicitacoes.length)osEl(hist,'div','Nenhuma SC vinculada.','os-meta');
- osEl(hist,'h4','Saídas avulsas no CPS');for(const x of data.saidas){const r=osEl(hist,'div',null,'os-line');osEl(r,'strong','Saída #'+x.saida+' · '+matCompanyName(x.cod_empresa)+' · '+(x.descricao||x.cod_interno));osEl(r,'div',matQty(x.qtde)+' '+(x.unidade||'')+' · '+(Number(x.estoque_baixado)===1?'Baixada':'Não baixada')+' · '+matDate(x.dt_efetiva||x.data)+' · '+(x.funcionario_retirou||''),'os-meta');if(x.vl_custo_total!=null)osEl(r,'div','Custo: '+Number(x.vl_custo_total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),'os-meta');}if(!data.saidas.length)osEl(hist,'div','Nenhuma saída vinculada.','os-meta');}catch(e){osEl(hist,'div','CPS: '+e.message,'os-meta');}};
- matReturn=refresh;await refresh();
+ const reload=osEl(actions,'button','Atualizar','secondary');reload.type='button';
+ const target=osEl(box,'div');const hist=osEl(box,'div');const archived=['CANCELADA','REJEITADA'];
+ function section(parent,title,open){const d=osEl(parent,'details',null,'mat-os-group');d.open=open;osEl(d,'summary',title);return d;}
+ const refresh=async()=>{
+  const wasArchived=target.querySelector('details')?.open||false;
+  target.replaceChildren();target.textContent='Carregando necessidades...';reload.disabled=true;
+  try{
+   if(!matCompanies.length)await matCompaniesLoad();
+   const rows=await request('/materiais/necessidades?os_id='+o.id);
+   target.replaceChildren();const active=rows.filter(n=>!archived.includes(n.status)),old=rows.filter(n=>archived.includes(n.status));
+   const title=osEl(target,'div',null,'mat-os-sectiontitle');osEl(title,'strong','Necessidades');osEl(title,'span',String(active.length),'os-tab-count');
+   const pending=active.filter(n=>n.status==='PENDENTE'||n.status==='APROVADA_PENDENTE_CPS').length;
+   const tab=$('osDetailTabs')?.querySelector('[data-tab="materiais"]');
+   if(tab&&box.isConnected){let count=tab.querySelector('.os-tab-count');if(!count)count=osEl(tab,'span',null,'os-tab-count');count.textContent=String(active.length);count.title=pending+' pendentes de aprovação ou integração';}
+   for(const n of active)matRow(target,n,refresh,true);
+   if(!active.length)osEl(target,'div','Nenhuma necessidade ativa.','os-meta');
+   if(old.length){const d=section(target,'Canceladas / rejeitadas ('+old.length+')',wasArchived);for(const n of old)matRow(d,n,refresh,true);}
+  }catch(e){target.textContent=e.message;}
+  const opened=[...hist.querySelectorAll('details')].map(d=>d.open);
+  hist.replaceChildren();
+  try{
+   const data=await request('/os/'+o.id+'/materiais/cps');
+   const sc=section(hist,'Solicitações no CPS ('+new Set(data.solicitacoes.map(x=>x.cod_empresa+':'+x.solicitacao)).size+')',opened[0]??false);
+   for(const x of data.solicitacoes){
+    const r=osEl(sc,'div',null,'mat-os-cps-row');osEl(r,'strong','SC #'+x.solicitacao+' · '+(x.descricao||x.cod_interno||''));
+    osEl(r,'div',matCompanyName(x.cod_empresa)+' · '+matQty(x.qtde)+' '+(x.unidade||'')+' · '+(x.situacao||x.status||'')+' · Entregue: '+(x.qtde_entregue==null?'—':matQty(x.qtde_entregue)),'os-meta');
+   }
+   if(!data.solicitacoes.length)osEl(sc,'div','Nenhuma SC vinculada.','os-meta');
+   const saidas=section(hist,'Saídas avulsas no CPS ('+new Set(data.saidas.map(x=>x.cod_empresa+':'+x.saida)).size+')',opened[1]??false);
+   for(const x of data.saidas){
+    const r=osEl(saidas,'div',null,'mat-os-cps-row');osEl(r,'strong','Saída #'+x.saida+' · '+(x.descricao||x.cod_interno));
+    osEl(r,'div',matCompanyName(x.cod_empresa)+' · '+matQty(x.qtde)+' '+(x.unidade||'')+' · '+(Number(x.estoque_baixado)===1?'Baixada':'Não baixada')+' · '+matDate(x.dt_efetiva||x.data)+' · '+(x.funcionario_retirou||''),'os-meta');
+    if(x.vl_custo_total!=null)osEl(r,'div','Custo: '+Number(x.vl_custo_total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),'os-meta');
+   }
+   if(!data.saidas.length)osEl(saidas,'div','Nenhuma saída vinculada.','os-meta');
+  }catch(e){osEl(hist,'div','CPS: '+e.message,'os-meta');}
+  finally{reload.disabled=false;}
+ };
+ reload.onclick=refresh;matReturn=refresh;await refresh();
 }
 async function matQueue(){
  $('matQueueRows').textContent='Carregando...';try{if(!matCompanies.length)await matCompaniesLoad();const rows=await request('/materiais/necessidades');const q=$('matQueueSearch').value.toLowerCase(),status=$('matQueueStatus').value,empresa=$('matQueueEmpresa').value;const target=$('matQueueRows');target.replaceChildren();for(const n of rows.filter(n=>(!empresa||String(n.cod_empresa)===empresa)&&(!status||n.status===status)&&[n.os_id,n.descricao,n.cod_interno,n.os_titulo,n.criado_nome,matCompanyName(n.cod_empresa)].some(v=>String(v??'').toLowerCase().includes(q))))matRow(target,n,matQueue);if(!target.children.length)osEl(target,'div','Nenhuma necessidade encontrada.','os-meta');}catch(e){$('matQueueRows').textContent=e.message;}
