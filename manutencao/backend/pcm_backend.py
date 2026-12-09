@@ -135,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.8.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.8.2"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -485,9 +485,9 @@ def chamados(user=Depends(authenticated)):
 def novo_chamado(body:ChamadoNovo,user=Depends(authenticated)):
     exigir_chamado(user,"chamados_criar")
     descricao=body.descricao.strip()
-    local=(body.local_descricao or "").strip() or None
-    if not descricao or (body.equipamento_id is None and not local):
-        raise HTTPException(422,"Informe o problema e o equipamento ou local")
+    local=None
+    if not descricao:
+        raise HTTPException(422,"Informe o problema")
     with connect() as db:
         if not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s AND ativo",(body.setor_id,)).fetchone():
             raise HTTPException(422,"Selecione um setor ativo")
@@ -652,9 +652,9 @@ def os_validar_datas(inicio,fim):
 def os_dados(db,body):
     titulo=body.titulo.strip()
     desc=body.descricao.strip()
-    local=(body.local_descricao or "").strip() or None
-    if not titulo or not desc or (body.equipamento_id is None and not local):
-        raise HTTPException(422,"Informe titulo, descricao e equipamento ou local")
+    local=None
+    if not titulo or not desc:
+        raise HTTPException(422,"Informe titulo e descricao")
     os_validar_datas(body.previsto_inicio,body.previsto_fim)
     if not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s AND ativo",(body.setor_id,)).fetchone():
         raise HTTPException(422,"Selecione um setor ativo")
@@ -771,6 +771,8 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
         if old["status"]=="AGUARDANDO_VALIDACAO":
             raise HTTPException(409,"Retorne a OS para execucao antes de editar")
         dados,ids=os_dados(db,body)
+        # Campo descontinuado: nao apagar informacoes historicas em edicoes.
+        dados=(*dados[:4],old["local_descricao"],*dados[5:])
         anteriores=os_atribuicoes(db,os_id)
         for papel,key in (("TECNICO","os_tecnicos"),):
             if {i for i,p in ids if p==papel}!={i for i,p in anteriores if p==papel} and not pode(user,key):
