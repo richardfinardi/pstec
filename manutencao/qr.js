@@ -22,10 +22,10 @@ async function qrResolve(ref){
  return {...ref,record,setor:ref.kind==='s'?record:sectors.find(x=>x.ativo&&String(x.id)===String(record.setor_id))};
 }
 function qrApply(q,target){
- const ch=target==='ch',sector=$(ch?'chSector':'osSector'),equip=$(ch?'chEquip':'osEquip'),local=$(ch?'chLocal':'osLocal'),sid=q.setor?String(q.setor.id):'';
+ const ch=target==='ch',sector=$(ch?'chSector':'osSector'),equip=$(ch?'chEquip':'osEquip'),sid=q.setor?String(q.setor.id):'';
  if(sid&&![...sector.options].some(x=>x.value===sid))throw Error('Setor indisponível. Reabra o formulário.');
  if(q.kind==='e'&&![...equip.options].some(x=>x.value===String(q.id)))throw Error('Equipamento indisponível. Reabra o formulário.');
- sector.value=sid;equip.value=q.kind==='e'?String(q.id):'';local.value=q.kind==='s'?q.record.nome:'';
+ sector.value=sid;equip.value=q.kind==='e'?String(q.id):'';
  if(!ch&&!$('osTitleInput').value.trim())$('osTitleInput').value=q.record.nome;
  (ch?chFeedback:osDMsg)(q.kind==='e'&&!sid?'Máquina identificada. Selecione o setor.':'QR Code: '+q.record.nome);
  if(!sid)sector.focus();else $(ch?'chDesc':'osDesc').focus();
