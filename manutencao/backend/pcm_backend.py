@@ -460,7 +460,7 @@ def observacoes_chamado(chamado_id:int,response:Response,user=Depends(authentica
     with connect() as db:
         verifica_acesso_chamado(db,chamado_id,user)
         return db.execute("""
-            SELECT id,usuario_id,usuario_nome,observacao,criado_em
+            SELECT id,usuario_id,usuario_nome,observacao,criado_em,os_origem_id,tipo
             FROM pcm.chamado_observacao
             WHERE chamado_id=%s ORDER BY criado_em DESC,id DESC
         """,(chamado_id,)).fetchall()
@@ -505,8 +505,8 @@ class OSBody(BaseModel):
     prioridade:PrioridadeOS="MEDIA"
     previsto_inicio:datetime|None=None
     previsto_fim:datetime|None=None
-    lideres:list[int]=Field(default_factory=list,max_length=100)
-    tecnicos:list[int]=Field(default_factory=list,max_length=100)
+    lideres:list[int]=Field(max_length=100)
+    tecnicos:list[int]=Field(max_length=100)
 
 class OSNova(OSBody):
     chamado_id:int|None=None
@@ -880,7 +880,7 @@ def os_nova_observacao(os_id:int,body:OSObservacaoBody,user=Depends(equipe_pcm))
                 INSERT INTO pcm.chamado_observacao(chamado_id,usuario_id,usuario_nome,observacao,criado_em,os_origem_id,tipo)
                 SELECT chamado_id,%s,%s,%s,%s,%s,'OS_OBSERVACAO'
                 FROM pcm.os_chamado WHERE os_id=%s
-            """,(user["id"],user["nome"],"OS #"+str(os_id)+": "+obs,ev["criado_em"],os_id,os_id))
+            """,(user["id"],user["nome"],obs,ev["criado_em"],os_id,os_id))
         return ev
 
 def setup():
