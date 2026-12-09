@@ -720,7 +720,8 @@ def listar_os(response:Response,user=Depends(authenticated)):
             SELECT o.*,s.nome AS setor,e.nome AS equipamento,
               COALESCE(r.responsaveis,'[]'::jsonb) AS responsaveis,
               COALESCE(c.chamados,'[]'::jsonb) AS chamados,
-              COALESCE(k.total,0) AS checklist_total,COALESCE(k.respondidos,0) AS checklist_respondidos
+              COALESCE(k.total,0) AS checklist_total,COALESCE(k.respondidos,0) AS checklist_respondidos,
+              p.plano_id AS preventiva_plano_id,p.data_prevista AS preventiva_data
             FROM pcm.ordem_servico o
             JOIN pcm.setor s ON s.id=o.setor_id
             LEFT JOIN pcm.equipamento e ON e.id=o.equipamento_id
@@ -731,6 +732,7 @@ def listar_os(response:Response,user=Depends(authenticated)):
             LEFT JOIN LATERAL (
                 SELECT jsonb_agg(x.chamado_id ORDER BY x.chamado_id) AS chamados FROM pcm.os_chamado x WHERE x.os_id=o.id
             ) c ON true
+            LEFT JOIN pcm.preventiva_ocorrencia p ON p.os_id=o.id
             LEFT JOIN LATERAL (
                 SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL AND resultado IS NOT NULL AND resultado<>'NAO_EXECUTADA') AS respondidos
                 FROM pcm.os_checklist_item WHERE os_id=o.id
@@ -1185,6 +1187,7 @@ class PreventivaBody(BaseModel):
     antecedencia:int=Field(default=7,ge=0,le=365)
     tecnicos:list[int]=Field(default_factory=list,max_length=100)
     ativo:bool=True
+    proxima_original:date|None=None
 
 def preventiva_tecnicos(db,pid):
     return db.execute("""SELECT u.id,u.nome,u.ativo,u.perfil FROM pcm.preventiva_tecnico t
@@ -1203,6 +1206,12 @@ def preventiva_validar(db,body,old=None):
     if ids and len(db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil='TECNICO'",(ids,)).fetchall())!=len(ids):
         raise HTTPException(422,"Selecione tecnicos ativos")
     return ids
+
+@router.get("/preventivas/tecnicos")
+def preventiva_lista_tecnicos(user=Depends(authenticated)):
+    exigir(user,"preventivas_ver");exigir(user,"preventivas_editar")
+    with connect() as db:
+        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil='TECNICO' ORDER BY nome").fetchall()
 
 @router.get("/preventivas")
 def preventivas(user=Depends(authenticated)):
@@ -1231,6 +1240,8 @@ def preventiva_salvar(db,body,user,pid=None):
     if pid is not None:
         old=db.execute("SELECT * FROM pcm.preventiva_plano WHERE id=%s FOR UPDATE",(pid,)).fetchone()
         if not old:raise HTTPException(404,"Plano nao encontrado")
+        if body.proxima_original is not None and old["proxima_data"]!=body.proxima_original:
+            raise HTTPException(409,"Plano avancou automaticamente. Atualize a tela antes de editar.")
     ids=preventiva_validar(db,body,old)
     reset=not old or any(old[k]!=getattr(body,k) for k in ("intervalo","unidade","proxima_data"))
     base=body.proxima_data if reset else old["data_base"]
