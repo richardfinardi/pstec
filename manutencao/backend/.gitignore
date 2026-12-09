@@ -1,0 +1,3 @@
+pcm_config.local.json
+__pycache__/
+*.tmp
