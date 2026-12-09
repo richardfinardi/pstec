@@ -20,7 +20,7 @@
 <div class="eyebrow">Acesso independente</div><h1>Controle de manutenção</h1><p>Entre com seu usuário do PCM.</p>
 <form id="loginForm"><label for="login">Usuário</label><input id="login" autocomplete="username" required maxlength="100" autocapitalize="none"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required maxlength="256"><button class="full" id="submit" type="submit">Entrar</button><div id="message" role="status" class="error"></div></form>
 </section>
-<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><p>Autenticação validada. Os módulos operacionais serão habilitados conforme a implantação.</p><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><div class="module"><strong>Equipamentos</strong><small>Em implantação</small></div><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
+<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><p>Autenticação validada. Os módulos operacionais serão habilitados conforme a implantação.</p><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openEquip"><strong>Equipamentos e setores</strong><small>Cadastro e integração CPS</small></button><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
 <section id="usersView" class="box" hidden>
 <div class="toolbar"><div><div class="eyebrow">Parametrizações</div><h1>Usuários e permissões</h1></div><button id="backHome" class="secondary" type="button">Voltar</button></div>
 <p>Usuários exclusivos do PCM, sem vínculo com o CPS.</p>
@@ -34,6 +34,24 @@
 </div><label id="activeLabel"><input class="active-check" type="checkbox" id="editAtivo" checked>Usuário ativo</label>
 <div class="actions"><button type="submit" id="saveUser">Salvar</button><button type="button" id="cancelUser" class="secondary">Cancelar</button></div></form>
 <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="userRows"></tbody></table></div>
+</section>
+<section class="box" id="equipView" hidden>
+<div class="toolbar"><div><div class="eyebrow">Cadastros</div><h1>Equipamentos e setores</h1></div><button type="button" id="equipBack" class="secondary">Voltar</button></div>
+<div class="actions"><button type="button" id="equipNew">Novo equipamento</button><button type="button" id="equipSync" class="secondary">Sincronizar máquinas CPS</button><button type="button" id="sectorToggle" class="secondary">Gerenciar setores</button></div>
+<div id="equipMsg" class="feedback" role="status"></div>
+<div id="sectorPanel" hidden><h2>Setores</h2><form id="sectorForm" class="form-grid"><div><label for="sectorName">Nome do setor</label><input required id="sectorName" maxlength="150"></div><div><label><input type="checkbox" id="sectorActive" class="active-check" checked>Ativo</label><div class="actions"><button type="submit" id="sectorSave">Salvar setor</button><button type="button" class="secondary" id="sectorCancel">Novo / limpar</button></div></div></form><div class="table-wrap"><table><thead><tr><th>Setor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="sectorRows"></tbody></table></div></div>
+<form id="equipForm" hidden><h2 id="equipFormTitle">Novo equipamento</h2><div class="form-grid">
+<div><label for="equipNome">Nome</label><input id="equipNome" maxlength="200" required></div>
+<div><label for="equipTag">TAG</label><input id="equipTag" maxlength="100"></div>
+<div><label for="equipSetor">Setor</label><select id="equipSetor"></select></div>
+<div><label for="equipLocal">Localização</label><input id="equipLocal" maxlength="200"></div>
+<div><label for="equipFabricante">Fabricante</label><input id="equipFabricante" maxlength="150"></div>
+<div><label for="equipModelo">Modelo</label><input id="equipModelo" maxlength="150"></div>
+<div><label for="equipSerie">Número de série</label><input id="equipSerie" maxlength="150"></div>
+<div><label for="equipCrit">Criticidade</label><select id="equipCrit"><option value="">Não definida</option><option>BAIXA</option><option>MEDIA</option><option>ALTA</option><option>CRITICA</option></select></div>
+</div><label><input id="equipActive" type="checkbox" class="active-check" checked>Ativo</label><p id="equipOriginNote"></p><div class="actions"><button type="submit" id="equipSave">Salvar</button><button type="button" class="secondary" id="equipCancel">Cancelar</button></div></form>
+<div class="form-grid"><div><label for="equipSearch">Pesquisar equipamento</label><input id="equipSearch" placeholder="Nome, TAG, setor ou código"></div><div><label for="equipSource">Origem</label><select id="equipSource"><option value="">Todas</option><option>CPS</option><option>PCM</option></select></div><div><label for="equipStatus">Situação</label><select id="equipStatus"><option value="active">Ativos</option><option value="all">Todos</option><option value="inactive">Inativos</option></select></div></div>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Origem</th><th>Código CPS</th><th>TAG</th><th>Setor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="equipRows"></tbody></table></div>
 </section></main>
 <script>
 'use strict';
@@ -52,7 +70,7 @@ async function request(path, options={}){
   return data;
 }
 function showLogin(message=''){
-  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('usersView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
+  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
 }
 function showHome(user){
   $('loginView').hidden=true;$('home').hidden=false;$('userBar').hidden=false;
@@ -126,6 +144,67 @@ $('userForm').addEventListener('submit',async e=>{
   }catch(e){if(e.status===401){showLogin(e.message);return;}usersFeedback(e.message,true);}
   finally{$('saveUser').disabled=false;}
 });
+
+
+let equipRows=[],sectorRows=[],equipId=null,sectorId=null;
+const equipFields={nome:'equipNome',tag:'equipTag',localizacao:'equipLocal',fabricante:'equipFabricante',modelo:'equipModelo',numero_serie:'equipSerie',criticidade:'equipCrit'};
+function equipFeedback(t,bad=false){$('equipMsg').textContent=t;$('equipMsg').style.color=bad?'#b91c1c':'';}
+function equipError(e){if(e.status===401)showLogin(e.message);else equipFeedback(e.message,true);}
+function editTableRow(target,values,onClick){
+ const tr=document.createElement('tr');
+ for(const value of values){const td=document.createElement('td');td.textContent=value??'';tr.append(td);}
+ const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent='Editar';button.onclick=onClick;td.append(button);tr.append(td);target.append(tr);
+}
+function renderEquip(){
+ const query=$('equipSearch').value.trim().toLowerCase(),source=$('equipSource').value,status=$('equipStatus').value;
+ const target=$('equipRows');target.replaceChildren();
+ const rows=equipRows.filter(e=>(!source||e.origem===source)&&(status==='all'||e.ativo===(status==='active'))&&[e.nome,e.tag,e.setor,e.cps_codigo].some(v=>String(v??'').toLowerCase().includes(query)));
+ for(const e of rows)editTableRow(target,[e.nome,e.origem,e.cps_codigo,e.tag,e.setor,e.ativo?'Ativo':'Inativo'],()=>editEquip(e));
+ equipFeedback(rows.length+' equipamento(s)');
+}
+function renderSectors(){
+ const target=$('sectorRows');target.replaceChildren();
+ for(const s of sectorRows)editTableRow(target,[s.nome,s.ativo?'Ativo':'Inativo'],()=>{$('sectorName').value=s.nome;$('sectorActive').checked=s.ativo;sectorId=s.id;});
+}
+function editEquip(e=null){
+ equipId=e?.id??null;$('equipFormTitle').textContent=e?'Editar equipamento':'Novo equipamento';
+ for(const [field,id] of Object.entries(equipFields))$(id).value=e?.[field]??'';
+ const select=$('equipSetor');select.replaceChildren(new Option('Sem setor',''));
+ for(const s of sectorRows.filter(s=>s.ativo||s.id===e?.setor_id))select.append(new Option(s.nome+(s.ativo?'':' (inativo)'),String(s.id)));
+ select.value=e?.setor_id??'';$('equipActive').checked=e?.ativo??true;
+ const cps=e?.origem==='CPS';$('equipNome').readOnly=cps;$('equipActive').disabled=cps;
+ $('equipOriginNote').textContent=cps?'Nome e situação são sincronizados com o CPS. Os demais dados são exclusivos do PCM.':'Cadastro exclusivo do PCM.';
+ $('equipForm').hidden=false;$('equipNome').focus();
+}
+async function loadEquip(){
+ equipFeedback('Carregando...');
+ try{[equipRows,sectorRows]=await Promise.all([request('/equipamentos'),request('/setores')]);renderEquip();renderSectors();}
+ catch(e){equipError(e);}
+}
+$('openEquip').onclick=()=>{$('home').hidden=true;$('equipView').hidden=false;$('equipForm').hidden=true;$('sectorPanel').hidden=true;loadEquip();};
+$('equipBack').onclick=()=>{$('equipView').hidden=true;$('home').hidden=false;};
+$('equipNew').onclick=()=>editEquip();
+$('equipCancel').onclick=()=>{$('equipForm').hidden=true;};
+for(const id of ['equipSearch','equipSource','equipStatus'])$(id).addEventListener(id==='equipSearch'?'input':'change',renderEquip);
+$('sectorToggle').onclick=()=>{$('sectorPanel').hidden=!$('sectorPanel').hidden;};
+$('sectorCancel').onclick=()=>{sectorId=null;$('sectorName').value='';$('sectorActive').checked=true;};
+$('sectorForm').onsubmit=async e=>{
+ e.preventDefault();$('sectorSave').disabled=true;
+ try{await request('/setores'+(sectorId===null?'':'/'+sectorId),{method:sectorId===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('sectorName').value.trim(),ativo:$('sectorActive').checked})});$('sectorCancel').click();$('equipForm').hidden=true;await loadEquip();equipFeedback('Setor salvo.');}
+ catch(e){equipError(e);}finally{$('sectorSave').disabled=false;}
+};
+$('equipForm').onsubmit=async e=>{
+ e.preventDefault();$('equipSave').disabled=true;
+ const data={ativo:$('equipActive').checked,setor_id:$('equipSetor').value?Number($('equipSetor').value):null};
+ for(const [field,id] of Object.entries(equipFields))data[field]=$(id).value.trim()||null;
+ try{await request('/equipamentos'+(equipId===null?'':'/'+equipId),{method:equipId===null?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});$('equipForm').hidden=true;await loadEquip();equipFeedback('Equipamento salvo.');}
+ catch(e){equipError(e);}finally{$('equipSave').disabled=false;}
+};
+$('equipSync').onclick=async()=>{
+ $('equipSync').disabled=true;equipFeedback('Sincronizando máquinas...');
+ try{const r=await request('/equipamentos/sincronizar',{method:'POST'});await loadEquip();equipFeedback(r.total+' máquinas sincronizadas ('+r.ativos+' ativas, '+r.inativos+' inativas).');}
+ catch(e){equipError(e);}finally{$('equipSync').disabled=false;}
+};
 
 if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
 </script>
