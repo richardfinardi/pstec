@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.5"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.6"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1587,8 +1587,11 @@ def cps_criar_solicitacao_tx(db,n,qty,dt,user,solicitante,prioridade,somente_rec
         raise HTTPException(422,"Conversao de unidade ou formato especial ainda nao homologado")
     if n["unidade"]!=un:
         raise HTTPException(409,"Unidade alterada no CPS; revise a necessidade")
-    if not p["codigo_interno"] or not p["nome"] or not p["tipo_item"]:
-        raise HTTPException(422,"Cadastro CPS incompleto")
+    # TIPO_ITEM é opcional na estrutura nativa de TPRODUTO e TSOL_MAX.
+    # Preservar NULL/vazio ou o código cadastrado, sem atribuir classificação fiscal fictícia.
+    faltantes=[campo.upper() for campo in ("codigo_interno","nome") if not str(p[campo] or "").strip()]
+    if faltantes:
+        raise HTTPException(422,f"Produto {n['cod_produto']} (empresa {empresa}): campos CPS sem preenchimento: "+", ".join(faltantes))
     counter=db.execute("SELECT valor FROM public.tgenerat WHERE cod_empresa=%s AND tabela=%s FOR UPDATE",(empresa,contador)).fetchone()
     if not counter or counter["valor"] is None:
         raise HTTPException(409,"Contador nativo "+contador+" ausente")
