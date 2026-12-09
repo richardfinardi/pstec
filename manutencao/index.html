@@ -363,7 +363,7 @@ function chHistory(card,id){
    try{
       const data=await request('/chamados/'+id+'/observacoes');notes.replaceChildren();
       if(!data.length)chElement(notes,'div','Nenhuma observação registrada.','ch-meta');
-      for(const n of data){const item=document.createElement('div');item.className='note';notes.append(item);chElement(item,'div',n.usuario_nome+' · '+new Date(n.criado_em).toLocaleString('pt-BR'),'note-meta');chElement(item,'div',n.observacao,'note-text');}
+      for(const n of data){const item=document.createElement('div');item.className='note';notes.append(item);chElement(item,'div',n.usuario_nome+' · '+new Date(n.criado_em).toLocaleString('pt-BR'),'note-meta');if(n.tipo==='OS_OBSERVACAO')chElement(item,'div','OS #'+n.os_origem_id,'ch-meta');chElement(item,'div',n.observacao,'note-text');}
    }catch(e){if(e.status===401)showLogin(e.message);else msg.textContent=e.message;}
    finally{reload.disabled=false;}
  }
@@ -536,7 +536,7 @@ function osHistories(box,o,hist,events,linked){
  const actions=osEl(f,'div',null,'actions');const save=osEl(actions,'button','Salvar observação','note-save');save.type='submit';
  f.onsubmit=async e=>{e.preventDefault();if(!input.value.trim())return;save.disabled=true;try{await request('/os/'+o.id+'/observacoes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({observacao:input.value.trim(),compartilhar:share.checked})});await osOpen(o.id);}catch(e){osError(e,true);}finally{save.disabled=false;}};
  for(const c of linked){const section=osEl(box,'details',null,'ch-history');section.open=true;osEl(section,'summary','HISTÓRICO DO CHAMADO #'+c.chamado_id);const original=osEl(section,'div',null,'note');osEl(original,'div',c.solicitante+' · '+osDate(c.criado_em),'note-meta');osEl(original,'div',c.descricao,'note-text');
-   for(const n of c.observacoes){const row=osEl(section,'div',null,'note');osEl(row,'div',n.usuario_nome+' · '+osDate(n.criado_em),'note-meta');osEl(row,'div',n.observacao,'note-text');}
+   for(const n of c.observacoes){const row=osEl(section,'div',null,'note');osEl(row,'div',n.usuario_nome+' · '+osDate(n.criado_em),'note-meta');if(n.tipo==='OS_OBSERVACAO')osEl(row,'div','Observação compartilhada pela OS','os-meta');osEl(row,'div',n.observacao,'note-text');}
  }
  const log=osEl(box,'section',null,'ch-history');osEl(log,'h3','HISTÓRICO DA OS');
  const history=[...hist.map(h=>({date:h.data_evento,user:h.usuario,title:(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo],text:''})),...events.filter(e=>e.tipo!=='OBSERVACAO').map(e=>({date:e.criado_em,user:e.usuario_nome,title:({EDICAO:'Edição da OS',PROGRAMACAO:'Alteração de programação',STATUS:'Justificativa de movimentação',VINCULO:'Vinculação de chamado'})[e.tipo]||e.tipo,text:e.texto}))].sort((a,b)=>new Date(b.date)-new Date(a.date));
