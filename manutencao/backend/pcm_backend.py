@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.6"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.7"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1465,17 +1465,167 @@ MAT_SELECT="""SELECT n.*,o.titulo AS os_titulo,o.status AS os_status,u.nome AS c
  FROM pcm.material_necessidade n JOIN pcm.ordem_servico o ON o.id=n.os_id JOIN pcm.usuario u ON u.id=n.criado_por
  LEFT JOIN pcm.usuario r ON r.id=n.revisado_por"""
 
+# Rastreio CPS somente leitura, pelo GUID da SC e empresa (nao pelo produto).
+MAT_RASTREIO_SQL = """-- PCM | Compras vinculadas pelo campo TSOL_MAT.U_OS_MANUTENCAO.
+-- Somente leitura. Sem depender de TOS ou de uma OS de producao.
+-- Uma linha por item de solicitacao; cotacoes e OCs em listas JSON.
+-- Para materiais, o rastreio e pelo GUID do item de solicitacao.
+-- Para servicos, pelo codigo da solicitacao e codigo do item.
+-- Nao atribuir o valor integral de uma OC compartilhada ao PCM.
+WITH solicitacoes AS (
+    SELECT s.cod_empresa, s.codigo AS cod_solicitacao,
+           s.u_os_manutencao::bigint AS os_manutencao,
+           s.solicitante, s.dt_solicitacao::date AS dt_solicitacao,
+           s.dt_necessidade::date AS dt_necessidade,
+           s.status AS status_solicitacao,
+           COALESCE(s.cancelado,0) <> 0 AS solicitacao_cancelada
+    FROM public.tsol_mat s
+    WHERE s.u_os_manutencao = ANY(%s::double precision[])
+      AND s.u_os_manutencao > 0
+      AND s.u_os_manutencao <= 9007199254740991
+      AND s.u_os_manutencao = trunc(s.u_os_manutencao)
+), itens AS (
+    SELECT s.cod_empresa,s.cod_solicitacao,
+           'MATERIAL'::text AS tipo,
+           m.item AS item,
+           NULLIF(trim(m.guid_linha),'') AS guid_item,
+           m.cod_interno::text AS cod_interno,
+           m.produto::text AS descricao,
+           m.unidade::text AS unidade,
+           m.qtde AS qtde_solicitada,
+           m.qtde_entregue AS qtde_entregue_solicitacao,
+           m.situacao::text AS situacao_item,
+           m.dt_necessidade::date AS dt_necessidade_item,
+           m.dt_prevista_entrega::date AS dt_prevista_item,
+           COALESCE(m.cancelado,0) <> 0 AS item_cancelado
+    FROM solicitacoes s
+    JOIN public.tsol_max m ON m.cod_empresa=s.cod_empresa AND m.cod_solicitacao=s.cod_solicitacao
+    UNION ALL
+    SELECT s.cod_empresa,s.cod_solicitacao,
+           'SERVICO'::text,
+           a.codigo,NULL::text,NULL::text,
+           COALESCE(NULLIF(a.titulo_servico,''),NULLIF(a.sub_grupo_serv_ter,''),NULLIF(a.grupo_serv_ter,''),NULLIF(a.obs,''),'Servico')::text,
+           a.unidade::text,a.qtde,NULL::double precision,
+           a.situacao::text,a.dt_necessidade::date,NULL::date,
+           COALESCE(a.cancelado,0) <> 0
+    FROM solicitacoes s
+    JOIN public.tsol_aux_serv a ON a.cod_empresa=s.cod_empresa AND a.cod_solicitacao=s.cod_solicitacao
+)
+SELECT s.*,i.tipo,i.item,i.guid_item,i.cod_interno,i.descricao,i.unidade,
+       i.qtde_solicitada,i.qtde_entregue_solicitacao,i.situacao_item,
+       i.dt_necessidade_item,i.dt_prevista_item,i.item_cancelado,
+       COALESCE(c.cotacoes,'[]'::jsonb) AS cotacoes,
+       COALESCE(o.ordens_compra,'[]'::jsonb) AS ordens_compra,
+       CASE WHEN s.solicitacao_cancelada OR i.item_cancelado THEN 'CANCELADO'
+            WHEN i.tipo IS NULL THEN 'SEM ITENS'
+            WHEN i.tipo='MATERIAL' AND i.guid_item IS NULL THEN 'SEM CHAVE DE RASTREIO'
+            WHEN o.qtd_oc_ativas > 0 THEN 'COM ORDEM DE COMPRA'
+            WHEN c.qtd_cotacoes > 0 THEN 'COM COTACAO'
+            ELSE 'SOLICITADO - SEM VINCULO DE COMPRA IDENTIFICADO'
+       END AS etapa_rastreio
+FROM solicitacoes s
+LEFT JOIN itens i ON i.cod_empresa=s.cod_empresa AND i.cod_solicitacao=s.cod_solicitacao
+LEFT JOIN LATERAL (
+    SELECT count(*) AS qtd_cotacoes,
+           jsonb_agg(to_jsonb(x) ORDER BY x.cod_cotacao) AS cotacoes
+    FROM (
+        SELECT DISTINCT h.codigo AS cod_cotacao,h.data::date AS dt_cotacao,
+               h.status,h.fornecedor
+        FROM public.tcot_aux_os v
+        JOIN public.tcot_aux a ON a.cod_empresa=v.cod_empresa AND a.guid_linha=v.guid_pai
+        JOIN public.tcotacao h ON h.cod_empresa=a.cod_empresa AND h.codigo=a.cod_cotacao
+        WHERE i.tipo='MATERIAL' AND v.cod_empresa=i.cod_empresa
+          AND v.guid_solicitacao=i.guid_item AND COALESCE(v.cancelado,0)=0
+        UNION
+        SELECT DISTINCT h.codigo,h.data::date,h.status,h.fornecedor
+        FROM public.tcot_ser a
+        JOIN public.tcotacao h ON h.cod_empresa=a.cod_empresa AND h.codigo=a.cod_cotacao
+        WHERE i.tipo='SERVICO' AND a.cod_empresa=i.cod_empresa
+          AND a.cod_solicitacao=i.cod_solicitacao AND a.cod_sol_serv_codigo=i.item
+          AND COALESCE(a.cancelado,0)=0
+    ) x
+) c ON true
+LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE NOT x.cancelado) AS qtd_oc_ativas,
+           jsonb_agg(to_jsonb(x) ORDER BY x.cod_oc,x.chave_item_oc) AS ordens_compra
+    FROM (
+        SELECT h.codigo AS cod_oc,a.guid_linha::text AS chave_item_oc,
+               h.data::date AS dt_oc,h.fornecedor,h.status AS status_oc,
+               COALESCE(a.dt_prevista_entrega,h.dt_prevista_entrega)::date AS dt_prevista,
+               sum(v.qtde) AS qtde_vinculada,
+               sum(v.qtde_entregue) AS qtde_entregue_vinculada,
+               a.qtde AS qtde_total_item_oc,a.total AS valor_total_item_oc,
+               COALESCE(h.cancelado,0) <> 0 AS cancelado
+        FROM public.tord_aux_os v
+        JOIN public.tord_aux a ON a.cod_empresa=v.cod_empresa AND a.guid_linha=v.guid_pai
+        JOIN public.tord_com h ON h.cod_empresa=a.cod_empresa AND h.codigo=a.cod_ord_compra
+        WHERE i.tipo='MATERIAL' AND v.cod_empresa=i.cod_empresa
+          AND v.guid_solicitacao=i.guid_item AND COALESCE(v.cancelado,0)=0
+        GROUP BY h.codigo,a.guid_linha,h.data,h.fornecedor,h.status,
+                 a.dt_prevista_entrega,h.dt_prevista_entrega,a.qtde,a.total,h.cancelado
+        UNION ALL
+        SELECT h.codigo,a.aut_::text,h.data::date,h.fornecedor,h.status,
+               COALESCE(a.dt_prevista_entrega,h.dt_prevista_entrega)::date,
+               a.qtde,a.qtde_entregue,a.qtde,a.vl_total,
+               COALESCE(h.cancelado,0) <> 0 OR COALESCE(a.cancelado,0) <> 0
+        FROM public.tord_serv a
+        JOIN public.tord_com h ON h.cod_empresa=a.cod_empresa AND h.codigo=a.cod_ordem_compra
+        WHERE i.tipo='SERVICO' AND a.cod_empresa=i.cod_empresa
+          AND a.cod_solicitacao=i.cod_solicitacao AND a.cod_sol_serv_codigo=i.item
+    ) x
+) o ON true
+ORDER BY s.os_manutencao,s.cod_empresa,s.cod_solicitacao,i.tipo,i.item;"""
+
+def material_rastreio(db,os_ids):
+    if not os_ids:return []
+    rows=db.execute(MAT_RASTREIO_SQL,([float(i) for i in sorted(set(os_ids))],)).fetchall()
+    for x in rows:
+        # Manter contrato dos campos usados pela tela anterior.
+        x.update(solicitacao=x["cod_solicitacao"],status=x["status_solicitacao"],
+            situacao=x["situacao_item"],qtde=x["qtde_solicitada"],
+            qtde_entregue=x["qtde_entregue_solicitacao"],guid_linha=x["guid_item"],
+            dt_prevista_entrega=x["dt_prevista_item"],cancelado=x["solicitacao_cancelada"] or x["item_cancelado"])
+        solicitada=x["qtde_solicitada"]
+        entregue=x["qtde_entregue_solicitacao"]
+        # Quantidade entregue da SC; nao confundir recebimento de OC compartilhada.
+        if x["cancelado"]:x["etapa_rastreio"]="CANCELADO"
+        elif solicitada is not None and solicitada>0 and entregue is not None and entregue>=solicitada:
+            x["etapa_rastreio"]="RECEBIDO"
+        elif entregue is not None and entregue>0:x["etapa_rastreio"]="RECEBIDO PARCIAL"
+    return rows
+
+def material_enriquecer_necessidades(rows):
+    enviadas=[n for n in rows if n["status"]=="ENVIADA_CPS" and n["cps_solicitacao"] is not None]
+    if not enviadas:return rows
+    try:
+        with cps_connect() as db:rastreio=material_rastreio(db,[n["os_id"] for n in enviadas])
+        lookup={}
+        for x in rastreio:
+            if x["guid_item"]:
+                k=(x["os_manutencao"],x["cod_empresa"],x["cod_solicitacao"],x["guid_item"].strip().upper())
+                lookup.setdefault(k,[]).append(x)
+        for n in enviadas:
+            guid=uuid.UUID(str(n["integracao_id"])).hex.upper()[:15]
+            matches=lookup.get((n["os_id"],n["cod_empresa"],n["cps_solicitacao"],guid),[])
+            if len(matches)==1:n["rastreio_cps"]=matches[0]
+            else:n["rastreio_erro"]="Item da SC nao localizado de forma unica no CPS."
+    except Exception:
+        logging.getLogger("pcm").exception("Falha na consulta de rastreio CPS")
+        for n in enviadas:n["rastreio_erro"]="Nao foi possivel consultar o andamento no CPS. Atualize a tela."
+    return rows
+
 @router.get("/materiais/necessidades")
 def material_necessidades(os_id:int|None=None,user=Depends(authenticated)):
     material_acesso(user);exigir(user,"os_ver")
     with connect() as db:
         if os_id is not None:os_acesso(db,os_id,user)
-        return db.execute(MAT_SELECT+"""
+        rows=db.execute(MAT_SELECT+"""
             WHERE (%s::bigint IS NULL OR n.os_id=%s) AND
              (%s OR (%s='LIDER' AND o.criado_por=%s) OR (%s='TECNICO' AND EXISTS(
              SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel='TECNICO')))
             ORDER BY CASE WHEN n.status='PENDENTE' THEN 0 ELSE 1 END,n.id DESC
         """,(os_id,os_id,pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
+    return material_enriquecer_necessidades(rows)
 
 @router.post("/os/{os_id}/materiais",status_code=201)
 def material_criar(os_id:int,body:MaterialBody,user=Depends(authenticated)):
@@ -1712,17 +1862,7 @@ def material_cps(os_id:int,user=Depends(authenticated)):
     material_acesso(user);exigir(user,"os_ver")
     with connect() as db:os_acesso(db,os_id,user)
     with cps_connect() as db:
-        sc=db.execute("""SELECT s.cod_empresa,s.codigo AS solicitacao,s.status,s.cancelado,s.dt_solicitacao,s.dt_necessidade,s.solicitante,
-          m.cod_produto,m.cod_interno,m.produto AS descricao,m.qtde,m.unidade,m.qtde_entregue,m.situacao,m.dt_prevista_entrega,m.guid_linha,
-          'MATERIAL' AS tipo
-          FROM public.tsol_mat s JOIN public.tsol_max m ON m.cod_empresa=s.cod_empresa AND m.cod_solicitacao=s.codigo
-          WHERE s.u_os_manutencao=%s
-          UNION ALL
-          SELECT s.cod_empresa,s.codigo,s.status,s.cancelado,s.dt_solicitacao,s.dt_necessidade,s.solicitante,NULL,NULL,
-          COALESCE(NULLIF(a.titulo_servico,''),NULLIF(a.sub_grupo_serv_ter,''),NULLIF(a.grupo_serv_ter,''),'Servico'),
-          a.qtde,a.unidade,NULL,a.situacao,NULL,NULL,'SERVICO'
-          FROM public.tsol_mat s JOIN public.tsol_aux_serv a ON a.cod_empresa=s.cod_empresa AND a.cod_solicitacao=s.codigo
-          WHERE s.u_os_manutencao=%s ORDER BY cod_empresa,solicitacao DESC""",(os_id,os_id)).fetchall()
+        sc=material_rastreio(db,[os_id])
         saidas=db.execute("""SELECT e.cod_empresa,e.codigo AS saida,e.data,e.dt_efetiva,e.estoque_baixado,e.funcionario_retirou,
           i.cod_produto,i.cod_interno,i.descricao,i.unidade,i.qtde,i.cod_deposito,i.vl_custo_unitario,i.vl_custo_total
           FROM public.tsaida_e e JOIN public.tsaidaax i ON i.cod_empresa=e.cod_empresa AND i.cod_rel=e.codigo
