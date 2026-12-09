@@ -10,6 +10,7 @@ from datetime import datetime, timezone, date, time, timedelta
 import asyncio
 import calendar
 import logging
+from decimal import Decimal
 
 import psycopg
 from psycopg.rows import dict_row
@@ -74,7 +75,7 @@ def gestor(user=Depends(authenticated)):
     return user
 
 
-PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]],["modelos_ver","Modelos de checklist","Visualizar modelos",["LIDER"]],["modelos_editar","Modelos de checklist","Criar e versionar modelos",["LIDER"]],["modelos_aplicar","Modelos de checklist","Aplicar modelo à OS",["LIDER"]],["preventivas_ver","Manutenção preventiva","Visualizar planos e histórico",["LIDER"]],["preventivas_editar","Manutenção preventiva","Cadastrar e editar planos",["LIDER"]],["preventivas_gerar","Manutenção preventiva","Gerar OS preventivas vencidas e próximas",["LIDER"]]]
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]],["modelos_ver","Modelos de checklist","Visualizar modelos",["LIDER"]],["modelos_editar","Modelos de checklist","Criar e versionar modelos",["LIDER"]],["modelos_aplicar","Modelos de checklist","Aplicar modelo à OS",["LIDER"]],["preventivas_ver","Manutenção preventiva","Visualizar planos e histórico",["LIDER"]],["preventivas_editar","Manutenção preventiva","Cadastrar e editar planos",["LIDER"]],["preventivas_gerar","Manutenção preventiva","Gerar OS preventivas vencidas e próximas",["LIDER"]],["materiais_ver","Materiais e compras","Consultar produtos, estoque e necessidades da OS",["LIDER","TECNICO"]],["materiais_solicitar","Materiais e compras","Registrar necessidades de materiais e serviços",["LIDER","TECNICO"]],["materiais_aprovar","Materiais e compras","Conferir e aprovar necessidades",["LIDER"]]]
 PERMISSAO_IDS={p[0] for p in PERMISSOES}
 PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
 
@@ -138,7 +139,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.0"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.1"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -1360,6 +1361,175 @@ async def preventiva_stop():
         try:await _preventiva_task
         except asyncio.CancelledError:pass
         _preventiva_task=None
+
+
+
+# Materiais PCM. CPS continua exclusivamente em leitura ate homologacao da numeracao de SC.
+MAT_EMPRESA=1
+MAT_NIVEIS=[("cod_familia","familia"),("cod_grupo","grupo")]+[(f"cod_subgrupo{i}",f"subgrupo{i}") for i in range(1,8)]
+MAT_COLUNAS=",".join("p."+c for pair in MAT_NIVEIS for c in pair)
+MAT_BASE="""p.cod_empresa=%s AND COALESCE(p.inativo,0)=0"""
+
+def material_acesso(user,key="materiais_ver"):
+    exigir(user,"materiais_ver")
+    exigir(user,key)
+
+@router.get("/materiais/filtros")
+def material_filtros(user=Depends(authenticated)):
+    material_acesso(user)
+    with cps_connect() as db:
+        return db.execute("SELECT DISTINCT "+MAT_COLUNAS+" FROM public.tproduto p WHERE "+MAT_BASE,(MAT_EMPRESA,)).fetchall()
+
+def material_catalog_sql():
+    return """SELECT p.codigo AS cod_produto,p.codigo_interno AS cod_interno,p.nome AS descricao,
+      p.unidade,p.unidade_compra,p.fator_unid_conversao,p.referencia,p.tipo_controle,p.controlar_estoque,
+      """+MAT_COLUNAS+""",
+      COALESCE(d.total,0) AS estoque,COALESCE(d.reservado,0) AS reservado,COALESCE(d.disponivel,0) AS disponivel,
+      COALESCE(d.depositos,'[]'::jsonb) AS depositos
+      FROM public.tproduto p LEFT JOIN LATERAL (
+        SELECT sum(COALESCE(x.qtde_total,0)) AS total,sum(COALESCE(x.qtde_reservada,0)) AS reservado,
+        sum(GREATEST(0,LEAST(COALESCE(x.qtde_disponivel,0),COALESCE(x.qtde_total,0)-COALESCE(x.qtde_reservada,0)))) AS disponivel,
+        jsonb_agg(jsonb_build_object('codigo',x.cod_deposito,'nome',x.deposito,'total',x.qtde_total,'reservado',x.qtde_reservada,
+          'disponivel',GREATEST(0,LEAST(COALESCE(x.qtde_disponivel,0),COALESCE(x.qtde_total,0)-COALESCE(x.qtde_reservada,0)))) ORDER BY x.cod_deposito) AS depositos
+        FROM public.tproduto_deposito x WHERE x.cod_empresa=p.cod_empresa AND x.cod_produto=p.codigo
+      ) d ON true WHERE """+MAT_BASE
+
+@router.get("/materiais/catalogo")
+def material_catalogo(q:str="",familia:int|None=None,grupo:int|None=None,subgrupo1:int|None=None,subgrupo2:int|None=None,
+ subgrupo3:int|None=None,subgrupo4:int|None=None,subgrupo5:int|None=None,subgrupo6:int|None=None,subgrupo7:int|None=None,
+ disponivel:bool=False,offset:int=0,user=Depends(authenticated)):
+    material_acesso(user)
+    vals=[familia,grupo,subgrupo1,subgrupo2,subgrupo3,subgrupo4,subgrupo5,subgrupo6,subgrupo7]
+    sql=material_catalog_sql()
+    params=[MAT_EMPRESA]
+    for (col,_),v in zip(MAT_NIVEIS,vals):
+        if v is not None:sql+=" AND p."+col+"=%s";params.append(v)
+    if q.strip():
+        for word in q.strip()[:200].split()[:8]:
+            sql+=" AND (COALESCE(p.codigo_interno,'') ILIKE %s OR COALESCE(p.nome,'') ILIKE %s OR COALESCE(p.referencia,'') ILIKE %s OR p.codigo::text=%s)"
+            params.extend(["%"+word+"%"]*3+[word])
+    if disponivel:sql+=" AND COALESCE(d.disponivel,0)>0"
+    sql+=" ORDER BY p.nome,p.codigo LIMIT 101 OFFSET %s";params.append(max(0,min(offset,1000000)))
+    with cps_connect() as db:rows=db.execute(sql,params).fetchall()
+    return {"itens":rows[:100],"mais":len(rows)>100}
+
+def material_produto(pid):
+    with cps_connect() as db:
+        p=db.execute(material_catalog_sql()+" AND p.codigo=%s",(MAT_EMPRESA,pid)).fetchone()
+    if not p:raise HTTPException(422,"Produto inexistente ou inativo no CPS")
+    return p
+
+class MaterialBody(BaseModel):
+    tipo:Literal["MATERIAL","SERVICO"]="MATERIAL"
+    cod_produto:int|None=None
+    descricao:str=Field(default="",max_length=500)
+    unidade:str=Field(default="UN",max_length=30)
+    quantidade:Decimal=Field(gt=0,max_digits=18,decimal_places=6)
+    destino:Literal["ESTOQUE","COMPRA"]="COMPRA"
+    necessidade_em:date
+    observacao:str|None=Field(default=None,max_length=2000)
+
+class MaterialRevisao(BaseModel):
+    acao:Literal["APROVAR","REJEITAR","CANCELAR"]
+    quantidade:Decimal|None=Field(default=None,gt=0,max_digits=18,decimal_places=6)
+    destino:Literal["ESTOQUE","COMPRA"]|None=None
+    necessidade_em:date|None=None
+    motivo:str|None=Field(default=None,max_length=2000)
+
+def material_evento(db,mid,user,acao,dados):
+    db.execute("INSERT INTO pcm.material_evento(necessidade_id,usuario_id,acao,dados) VALUES (%s,%s,%s,%s::jsonb)",
+      (mid,user["id"],acao,json.dumps(dados,default=str,ensure_ascii=False)))
+
+MAT_SELECT="""SELECT n.*,o.titulo AS os_titulo,o.status AS os_status,u.nome AS criado_nome,r.nome AS revisado_nome
+ FROM pcm.material_necessidade n JOIN pcm.ordem_servico o ON o.id=n.os_id JOIN pcm.usuario u ON u.id=n.criado_por
+ LEFT JOIN pcm.usuario r ON r.id=n.revisado_por"""
+
+@router.get("/materiais/necessidades")
+def material_necessidades(os_id:int|None=None,user=Depends(authenticated)):
+    material_acesso(user);exigir(user,"os_ver")
+    with connect() as db:
+        if os_id is not None:os_acesso(db,os_id,user)
+        return db.execute(MAT_SELECT+"""
+            WHERE (%s::bigint IS NULL OR n.os_id=%s) AND
+             (%s OR (%s='LIDER' AND o.criado_por=%s) OR (%s='TECNICO' AND EXISTS(
+             SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel='TECNICO')))
+            ORDER BY CASE WHEN n.status='PENDENTE' THEN 0 ELSE 1 END,n.id DESC
+        """,(os_id,os_id,pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
+
+@router.post("/os/{os_id}/materiais",status_code=201)
+def material_criar(os_id:int,body:MaterialBody,user=Depends(authenticated)):
+    material_acesso(user,"materiais_solicitar");exigir(user,"os_ver")
+    with connect() as db:
+        o=os_acesso(db,os_id,user,True);os_editar_aberta(o)
+        if o["status"]=="AGUARDANDO_VALIDACAO":raise HTTPException(409,"OS aguardando validacao")
+        if body.tipo=="SERVICO" and body.cod_produto is not None:raise HTTPException(422,"Servico nao pode ser vinculado a produto")
+        p=material_produto(body.cod_produto) if body.cod_produto is not None else None
+        desc=(p["descricao"] if p else body.descricao).strip()
+        unidade=(p["unidade"] if p else body.unidade) or "UN"
+        if not desc:raise HTTPException(422,"Informe descricao")
+        if body.destino=="ESTOQUE":
+            if not p or body.tipo!="MATERIAL":raise HTTPException(422,"Selecione produto cadastrado")
+            if body.quantidade>Decimal(str(p["disponivel"])):raise HTTPException(409,"Quantidade maior que estoque disponivel. Divida em retirada e compra.")
+        row=db.execute("""INSERT INTO pcm.material_necessidade(os_id,tipo,cod_produto,cod_interno,descricao,unidade,quantidade,destino,
+          necessidade_em,observacao,criado_por) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+          (os_id,body.tipo,body.cod_produto,p["cod_interno"] if p else None,desc,unidade,body.quantidade,body.destino,body.necessidade_em,
+          body.observacao,user["id"])).fetchone()
+        material_evento(db,row["id"],user,"CRIACAO",body.model_dump(mode="json"))
+        os_evento(db,os_id,user,"EDICAO",f"Necessidade #{row['id']}: {body.quantidade} {unidade} - {desc} ({body.destino})")
+        return row
+
+@router.patch("/materiais/necessidades/{mid}")
+def material_revisar(mid:int,body:MaterialRevisao,user=Depends(authenticated)):
+    material_acesso(user);exigir(user,"os_ver")
+    if body.acao!="CANCELAR":exigir(user,"materiais_aprovar")
+    with connect() as db:
+        n=db.execute("SELECT * FROM pcm.material_necessidade WHERE id=%s",(mid,)).fetchone()
+        if not n:raise HTTPException(404,"Necessidade nao encontrada")
+        o=os_acesso(db,n["os_id"],user,True);os_editar_aberta(o)
+        n=db.execute("SELECT * FROM pcm.material_necessidade WHERE id=%s FOR UPDATE",(mid,)).fetchone()
+        if n["status"]!="PENDENTE":raise HTTPException(409,"Necessidade ja revisada")
+        if body.acao=="CANCELAR" and not (pode(user,"materiais_aprovar") or n["criado_por"]==user["id"] and pode(user,"materiais_solicitar")):raise HTTPException(403,"Sem permissao")
+        qty=body.quantidade if body.quantidade is not None else n["quantidade"]
+        destino=body.destino or n["destino"];dt=body.necessidade_em or n["necessidade_em"]
+        motivo=(body.motivo or "").strip() or None
+        if body.acao=="APROVAR":
+            if destino=="ESTOQUE":
+                if not n["cod_produto"] or n["tipo"]!="MATERIAL":raise HTTPException(422,"Retirada exige material cadastrado")
+                p=material_produto(n["cod_produto"])
+                if qty>Decimal(str(p["disponivel"])):raise HTTPException(409,"Estoque disponivel insuficiente")
+                st="AGUARDANDO_ALMOXARIFADO"
+            else:st="APROVADA_PENDENTE_CPS"
+        else:
+            if not motivo:raise HTTPException(422,"Informe o motivo")
+            st="REJEITADA" if body.acao=="REJEITAR" else "CANCELADA"
+            qty=n["quantidade"];destino=n["destino"];dt=n["necessidade_em"]
+        db.execute("""UPDATE pcm.material_necessidade SET quantidade=%s,destino=%s,necessidade_em=%s,status=%s,
+          revisado_por=%s,revisado_em=now(),motivo=%s WHERE id=%s""",(qty,destino,dt,st,user["id"],motivo,mid))
+        material_evento(db,mid,user,body.acao,{"anterior":n,"status":st,"quantidade":qty,"destino":destino,"necessidade_em":dt,"motivo":motivo})
+        os_evento(db,n["os_id"],user,"EDICAO",f"Necessidade #{mid}: {st} - {qty} {n['unidade']} {n['descricao']}"+(f" | {motivo}" if motivo else ""))
+        return {"id":mid,"status":st}
+
+@router.get("/os/{os_id}/materiais/cps")
+def material_cps(os_id:int,user=Depends(authenticated)):
+    material_acesso(user);exigir(user,"os_ver")
+    with connect() as db:os_acesso(db,os_id,user)
+    with cps_connect() as db:
+        sc=db.execute("""SELECT s.codigo AS solicitacao,s.status,s.cancelado,s.dt_solicitacao,s.dt_necessidade,s.solicitante,
+          m.cod_produto,m.cod_interno,m.produto AS descricao,m.qtde,m.unidade,m.qtde_entregue,m.situacao,m.dt_prevista_entrega,m.guid_linha,
+          'MATERIAL' AS tipo
+          FROM public.tsol_mat s JOIN public.tsol_max m ON m.cod_empresa=s.cod_empresa AND m.cod_solicitacao=s.codigo
+          WHERE s.cod_empresa=%s AND s.u_os_manutencao=%s
+          UNION ALL
+          SELECT s.codigo,s.status,s.cancelado,s.dt_solicitacao,s.dt_necessidade,s.solicitante,NULL,NULL,
+          COALESCE(NULLIF(a.titulo_servico,''),NULLIF(a.sub_grupo_serv_ter,''),NULLIF(a.grupo_serv_ter,''),'Servico'),
+          a.qtde,a.unidade,NULL,a.situacao,NULL,NULL,'SERVICO'
+          FROM public.tsol_mat s JOIN public.tsol_aux_serv a ON a.cod_empresa=s.cod_empresa AND a.cod_solicitacao=s.codigo
+          WHERE s.cod_empresa=%s AND s.u_os_manutencao=%s ORDER BY solicitacao DESC""",(MAT_EMPRESA,os_id,MAT_EMPRESA,os_id)).fetchall()
+        saidas=db.execute("""SELECT e.codigo AS saida,e.data,e.dt_efetiva,e.estoque_baixado,e.funcionario_retirou,
+          i.cod_produto,i.cod_interno,i.descricao,i.unidade,i.qtde,i.cod_deposito,i.vl_custo_unitario,i.vl_custo_total
+          FROM public.tsaida_e e JOIN public.tsaidaax i ON i.cod_empresa=e.cod_empresa AND i.cod_rel=e.codigo
+          WHERE e.cod_empresa=%s AND e.u_os_manutencao=%s ORDER BY e.codigo DESC,i.cod_interno""",(MAT_EMPRESA,os_id)).fetchall()
+    return {"solicitacoes":sc,"saidas":saidas}
 
 
 def setup():
