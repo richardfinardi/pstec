@@ -25,7 +25,7 @@ function qrApply(q,target){
  const ch=target==='ch',sector=$(ch?'chSector':'osSector'),equip=$(ch?'chEquip':'osEquip'),sid=q.setor?String(q.setor.id):'';
  if(sid&&![...sector.options].some(x=>x.value===sid))throw Error('Setor indisponível. Reabra o formulário.');
  if(q.kind==='e'&&![...equip.options].some(x=>x.value===String(q.id)))throw Error('Equipamento indisponível. Reabra o formulário.');
- sector.value=sid;equip.value=q.kind==='e'?String(q.id):'';
+ sector.value=sid;equip.value=q.kind==='e'?String(q.id):'';sector.dispatchEvent(new Event('change'));
  if(!ch&&!$('osTitleInput').value.trim())$('osTitleInput').value=q.record.nome;
  (ch?chFeedback:osDMsg)(q.kind==='e'&&!sid?'Máquina identificada. Selecione o setor.':'QR Code: '+q.record.nome);
  if(!sid)sector.focus();else $(ch?'chDesc':'osDesc').focus();
