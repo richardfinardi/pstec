@@ -37,6 +37,38 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 @media screen and (max-width:700px){.model-item{grid-template-columns:1fr auto auto auto}.model-item>input{grid-column:1/-1}.plan-summary{font-size:12px;padding:7px}.plan-apply{flex-wrap:wrap}.plan-apply select{flex:1;min-width:150px}.plan-apply button{font-size:12px}.plan-tools{margin:6px 0}}
 .prev-model-new{margin-top:5px;width:100%;text-align:center;font-size:13px;padding:6px 9px}#prevModelDialog .cad-form{margin:0;background:white;border:0;padding:0}#prevModelDialogMsg{color:#b91c1c;font-size:13px;padding-top:0}#prevModelDialogMsg:empty{display:none}#prevModelDialog h2{margin:0}#prevModelDialog .cad-form>h2{font-size:15px;margin-bottom:5px}#prevModelDialog .model-item>input{min-width:0}
 .mat-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.mat-filters label{font-size:12px}.mat-product{border-bottom:1px solid #dce1e7;padding:9px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.mat-product>div:first-child{min-width:0;flex:1}.mat-product strong{overflow-wrap:anywhere}.mat-stock{color:#b91c1c;font-size:13px;font-weight:650}.mat-stock[data-has-stock=true]{color:#15803d}.mat-state{font-weight:700;font-size:13px;color:#1d4ed8}.mat-state[data-state=REJEITADA],.mat-state[data-state=CANCELADA]{color:#b91c1c}.mat-state[data-state=AGUARDANDO_ALMOXARIFADO],.mat-state[data-state=APROVADA_PENDENTE_CPS]{color:#a16207}.mat-actions{flex-shrink:0}.mat-product details{font-size:12px}.mat-dialog{width:min(980px,96vw)}@media(max-width:700px){.mat-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.mat-product{gap:6px}.mat-product button{padding:6px 8px;font-size:12px}}
+
+#osDialog[data-mode="detail"][open]{display:flex;flex-direction:column;width:min(1000px,96vw);height:min(800px,94dvh);max-height:94dvh;overflow:hidden}
+#osDialog .os-detail-head{display:block;padding:10px 16px 0;flex-shrink:0}
+.os-detail-headline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:9px}
+#osDialog[data-mode="detail"] #osDialogBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px}
+.os-detail-title{font-size:18px;font-weight:750;line-height:1.3;overflow-wrap:anywhere;margin:0 0 5px}
+.os-detail-badges{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.os-detail-badges .badge{margin:0;padding:3px 8px;font-size:12px}
+.os-detail-badges .badge[data-status="EM_EXECUCAO"]{background:#dcfce7;color:#166534}
+.os-detail-badges .badge[data-status="AGUARDANDO_VALIDACAO"]{background:#fef3c7;color:#92400e}
+.os-detail-tabs{display:flex;gap:3px;overflow-x:auto;scrollbar-width:thin;white-space:nowrap;margin:0 -3px}
+#osDialog .os-detail-tab{border:0;border-bottom:3px solid transparent;border-radius:5px 5px 0 0;background:transparent;color:var(--muted);padding:10px 12px;font-size:13px;font-weight:700;flex:0 0 auto;min-height:38px}
+#osDialog .os-detail-tab[aria-selected="true"]{color:#00449d;border-bottom-color:#00449d;background:#eaf1fc}
+.os-tab-count{font-size:11px;background:#e5eaf1;border-radius:10px;padding:2px 6px;margin-left:6px}
+.os-detail-pane .ch-history:first-child{margin-top:0}
+.os-detail-pane .os-detail-grid{gap:9px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.os-detail-pane .os-detail-grid div{padding-bottom:6px}
+.os-detail-actions{border-top:1px solid var(--border);padding-top:10px}
+.os-check-summary{display:grid;gap:6px;padding:9px 10px;background:#f3f6fa;border-radius:6px;margin-bottom:10px;font-size:13px}
+.os-check-summary .os-progress{height:7px;margin:0}
+.os-add-check{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.os-add-check>input{flex:1;min-width:180px}
+.os-add-check>label{display:flex;align-items:center;white-space:nowrap;margin:0!important}
+@media(max-width:700px){
+ #osDialog[data-mode="detail"][open]{width:calc(100vw - 12px);height:94dvh}
+ #osDialog .os-detail-head{padding:7px 9px 0}
+ #osDialog[data-mode="detail"] #osDialogBody{padding:9px}
+ .os-detail-title{font-size:15px}.os-detail-headline{padding-bottom:5px}
+ #osDialog .os-detail-tab{padding:8px 9px;font-size:12px;min-height:34px}
+ .os-detail-pane .os-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .os-add-check>input{flex-basis:100%}
+}
 </style>
 </head>
 <body>
@@ -125,7 +157,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 <div id="osMsg" class="feedback" role="status"></div><div id="osBoard" class="os-board"></div>
 <div id="osCalendar" hidden><div class="os-cal-toolbar"><div class="os-head-actions"><button id="calPrev" type="button" class="secondary">‹</button><button id="calToday" type="button" class="secondary">Hoje</button><button id="calNext" type="button" class="secondary">›</button></div><strong id="calMonth"></strong></div><div class="os-cal-scroll"><div class="os-cal-grid" id="calGrid"></div></div><div id="calUnscheduled"></div></div>
 </section>
-<dialog id="osDialog" class="os-dialog"><div class="os-dhead"><h2 id="osDialogTitle">Ordem de serviço</h2><button id="osDialogClose" type="button" class="secondary">Fechar</button></div><div class="os-dbody"><div id="osDialogMsg" role="status" class="feedback"></div><div id="osDetail" hidden></div><form id="osForm" hidden><div class="toolbar"><div id="osOrigin" class="os-meta"></div><button type="button" id="qrOsScan" class="secondary">Ler QR Code</button></div><div class="form-grid">
+<dialog id="osDialog" class="os-dialog"><div class="os-dhead os-detail-head"><div class="os-detail-headline"><h2 id="osDialogTitle">Ordem de serviço</h2><button id="osDialogClose" type="button" class="secondary">Fechar</button></div><div id="osDetailHeader" hidden><div id="osDetailTitle" class="os-detail-title"></div><div class="os-detail-badges"><span id="osDetailStatus" class="badge"></span><span id="osDetailPriority" class="os-prio"></span><span id="osDetailNature" class="os-meta"></span></div><div id="osDetailTabs" class="os-detail-tabs" role="tablist" aria-label="Seções da ordem de serviço"></div></div></div><div class="os-dbody" id="osDialogBody"><div id="osDialogMsg" role="status" class="feedback"></div><div id="osDetail" hidden></div><form id="osForm" hidden><div class="toolbar"><div id="osOrigin" class="os-meta"></div><button type="button" id="qrOsScan" class="secondary">Ler QR Code</button></div><div class="form-grid">
 <div><label for="osTitleInput">Título</label><input id="osTitleInput" required maxlength="200"></div><div><label for="osNature">Natureza</label><select id="osNature"><option>CORRETIVA</option><option>PREVENTIVA</option><option>PREDITIVA</option><option>MELHORIA</option><option>INSTALACAO</option><option>INSPECAO</option></select></div><div><label for="osPriority">Prioridade</label><select id="osPriority"><option>URGENTE</option><option>ALTA</option><option>MEDIA</option><option>BAIXA</option></select></div><div><label for="osSpecialty">Especialidade</label><input id="osSpecialty" maxlength="150"></div><div><label for="osSector">Setor</label><select id="osSector" required></select></div><div><label for="osEquip">Equipamento (opcional)</label><select id="osEquip"></select></div><div><label for="osStart">Início previsto</label><input id="osStart" type="datetime-local"></div><div><label for="osEnd">Término previsto</label><input id="osEnd" type="datetime-local"></div><div id="osModelWrap" hidden><label for="osModel">Modelo de checklist (opcional)</label><select id="osModel"><option value="">Sem modelo</option></select></div><div class="os-assignment"><label>Técnicos</label><div id="osTechnicians" class="os-people" role="group" aria-label="Técnicos"></div></div></div>
 <label for="osDesc">Descrição</label><textarea id="osDesc" required maxlength="10000"></textarea><div class="actions"><button id="osSave" type="submit">Salvar OS</button><button id="osCancelForm" type="button" class="secondary">Cancelar</button></div></form><div id="osLinkPanel" hidden><label for="osLinkSelect">OS existente</label><select id="osLinkSelect"></select><div class="actions"><button id="osLinkSave" type="button">Vincular chamado</button></div></div></div></dialog><section id="permsView" class="box" hidden>
 <div class="toolbar"><h1>Permissões por perfil</h1><button type="button" class="secondary" id="permsBack">Voltar</button></div>
@@ -530,7 +562,7 @@ async function osMove(o,st,inDialog){
  if(st==='FINALIZADA'){if(!confirm('Validar e encerrar definitivamente a OS #'+o.id+'?'))return;observacao=prompt('Observação da validação (opcional):');if(observacao===null)return;}
  try{await request('/os/'+o.id+'/status',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st,status_anterior:o.status,observacao})});if(['FINALIZADA','CANCELADA'].includes(st))$('osClosed').checked=true;await osLoad();if(inDialog&&$('osDialog').open)await osOpen(o.id);if(osTab==='kanban'){const card=[...$('osBoard').querySelectorAll('[data-os]')].find(el=>el.dataset.os===String(o.id));if(card)card.scrollIntoView({block:'nearest',inline:'nearest'});}osMsg('OS #'+o.id+' · '+osStatusLabels[st]);}catch(e){osError(e,inDialog);}
 }
-function osDialogMode(mode,title){$('osDialogTitle').textContent=title;$('osDetail').hidden=mode!=='detail';$('osForm').hidden=mode!=='form';$('osLinkPanel').hidden=mode!=='link';osDMsg('');if(!$('osDialog').open)$('osDialog').showModal();}
+function osDialogMode(mode,title){$('osDialog').dataset.mode=mode;$('osDetailHeader').hidden=mode!=='detail';$('osDialogTitle').textContent=title;$('osDetail').hidden=mode!=='detail';$('osForm').hidden=mode!=='form';$('osLinkPanel').hidden=mode!=='link';osDMsg('');if(!$('osDialog').open)$('osDialog').showModal();}
 async function osEditForm(o=null,c=null,qr=null){
  $('qrOsScan').hidden=!!o||!!c;osFormOriginal=o;osEditId=o?.id??null;osOriginChamado=c?.id??null;osFormSource=o?'detail':null;osDialogMode('form',o?'Editar OS #'+o.id:c?'Nova OS · Chamado #'+c.id:'Nova OS');$('osSave').disabled=true;
  try{
@@ -558,23 +590,53 @@ $('osForm').onsubmit=async e=>{e.preventDefault();$('osSave').disabled=true;
 };
 $('osCancelForm').onclick=()=>{if(osFormSource==='detail'&&osEditId!==null)osOpen(osEditId);else $('osDialog').close();};
 function osDetailValue(grid,label,value){const el=osEl(grid,'div');osEl(el,'strong',label);osEl(el,'span',value||'—');}
+let osDetailId=null,osDetailTab='resumo',osDetailSeq=0;
+function osDetailSelect(key,resetScroll=true){
+ const tabs=$('osDetailTabs'),box=$('osDetail');
+ if(!box.querySelector('[data-os-pane="'+key+'"]'))key='resumo';
+ osDetailTab=key;
+ for(const pane of box.querySelectorAll('[data-os-pane]'))pane.hidden=pane.dataset.osPane!==key;
+ for(const b of tabs.querySelectorAll('button')){const active=b.dataset.tab===key;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;if(active)b.scrollIntoView({block:'nearest',inline:'nearest'});}
+ if(resetScroll)$('osDialogBody').scrollTop=0;
+}
+function osDetailBuild(box,o,items,events,hist,linked){
+ const tabs=$('osDetailTabs');tabs.replaceChildren();const panes={};
+ const done=items.filter(i=>i.resultado==='EXECUTADA'||i.resultado==='NAO_APLICAVEL').length;
+ const definitions=[['resumo','Resumo'],['checklist','Checklist',done+'/'+items.length]];
+ if(hasPerm('materiais_ver'))definitions.push(['materiais','Materiais e compras']);
+ definitions.push(['observacoes','Observações',events.filter(e=>e.tipo==='OBSERVACAO').length],['historico','Histórico',hist.length+events.filter(e=>e.tipo!=='OBSERVACAO').length]);
+ for(const [key,title,count] of definitions){
+  const b=osEl(tabs,'button',title,'os-detail-tab');b.type='button';b.dataset.tab=key;b.id='os-detail-tab-'+key;b.setAttribute('role','tab');b.setAttribute('aria-controls','os-detail-pane-'+key);b.setAttribute('aria-selected','false');
+  if(count!==undefined)osEl(b,'span',String(count),'os-tab-count');
+  b.onclick=()=>osDetailSelect(key);
+  const pane=osEl(box,'section',null,'os-detail-pane');pane.dataset.osPane=key;pane.id='os-detail-pane-'+key;pane.hidden=true;pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',b.id);panes[key]=pane;
+ }
+ tabs.onkeydown=e=>{const bs=[...tabs.querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(i<0)return;let next;if(e.key==='ArrowRight')next=(i+1)%bs.length;else if(e.key==='ArrowLeft')next=(i+bs.length-1)%bs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=bs.length-1;else return;e.preventDefault();osDetailSelect(bs[next].dataset.tab);bs[next].focus();};
+ $('osDetailTitle').textContent=o.titulo;$('osDetailStatus').textContent=osStatusLabels[o.status]||o.status;$('osDetailStatus').dataset.status=o.status;$('osDetailPriority').textContent=o.prioridade;$('osDetailPriority').dataset.priority=o.prioridade;$('osDetailNature').textContent=o.natureza;
+ return panes;
+}
 async function osOpen(id){
- osDialogMode('detail','OS #'+id);const box=$('osDetail');box.replaceChildren();osEl(box,'div','Carregando...','os-meta');
+ const same=$('osDialog').open&&String(osDetailId)===String(id),previousMode=$('osDialog').dataset.mode,scroll=same&&previousMode==='detail'?$('osDialogBody').scrollTop:0;
+ if(!same)osDetailTab='resumo';osDetailId=id;const seq=++osDetailSeq;
+ osDialogMode('detail','OS #'+id);const box=$('osDetail');box.replaceChildren();$('osDetailHeader').hidden=true;osEl(box,'div','Carregando...','os-meta');
  try{
  const fresh=await request('/os');const o=fresh.find(x=>x.id===id);if(!o)throw new Error('OS não encontrada.');
  const [items,hist,events,linked]=await Promise.all([request('/os/'+id+'/checklist'),request('/os/'+id+'/historico'),request('/os/'+id+'/eventos'),request('/os/'+id+'/historico-chamados')]);
- box.replaceChildren();osEl(box,'h2',o.titulo);const g=osEl(box,'div',null,'os-detail-grid');osDetailValue(g,'Status',osStatusLabels[o.status]);osDetailValue(g,'Prioridade',o.prioridade);osDetailValue(g,'Natureza',o.natureza);if(o.preventiva_plano_id)osDetailValue(g,'Plano preventivo','#'+o.preventiva_plano_id+' · '+planDate(o.preventiva_data));osDetailValue(g,'Especialidade',o.especialidade);osDetailValue(g,'Setor',o.setor);if(o.equipamento)osDetailValue(g,'Equipamento',o.equipamento);osDetailValue(g,'Técnicos',o.responsaveis.filter(x=>x.papel==='TECNICO').map(x=>x.nome).join(', '));osDetailValue(g,'Chamados',o.chamados.map(x=>'#'+x).join(', '));osDetailValue(g,'Início previsto',osDate(o.previsto_inicio));osDetailValue(g,'Término previsto',osDate(o.previsto_fim));osDetailValue(g,'Início real',osDate(o.inicio_real));osDetailValue(g,'Término real',osDate(o.fim_real));if(o.validado_em)osDetailValue(g,'Validada em',osDate(o.validado_em));
- osEl(box,'h3','Descrição');osEl(box,'div',o.descricao,'ch-desc');if(o.conclusao_tecnica){osEl(box,'h3','Conclusão técnica');osEl(box,'div',o.conclusao_tecnica,'ch-desc');}if(o.observacao_validacao){osEl(box,'h3','Validação / motivo');osEl(box,'div',o.observacao_validacao,'ch-desc');}
- const actions=osEl(box,'div',null,'actions');
+ if(seq!==osDetailSeq||!$('osDialog').open||$('osDialog').dataset.mode!=='detail')return;
+ box.replaceChildren();const panes=osDetailBuild(box,o,items,events,hist,linked),summary=panes.resumo,checklist=panes.checklist;
+ const g=osEl(summary,'div',null,'os-detail-grid');osDetailValue(g,'Status',osStatusLabels[o.status]);osDetailValue(g,'Prioridade',o.prioridade);osDetailValue(g,'Natureza',o.natureza);if(o.preventiva_plano_id)osDetailValue(g,'Plano preventivo','#'+o.preventiva_plano_id+' · '+planDate(o.preventiva_data));osDetailValue(g,'Especialidade',o.especialidade);osDetailValue(g,'Setor',o.setor);if(o.equipamento)osDetailValue(g,'Equipamento',o.equipamento);osDetailValue(g,'Técnicos',o.responsaveis.filter(x=>x.papel==='TECNICO').map(x=>x.nome).join(', '));osDetailValue(g,'Chamados',o.chamados.map(x=>'#'+x).join(', '));osDetailValue(g,'Início previsto',osDate(o.previsto_inicio));osDetailValue(g,'Término previsto',osDate(o.previsto_fim));osDetailValue(g,'Início real',osDate(o.inicio_real));osDetailValue(g,'Término real',osDate(o.fim_real));if(o.validado_em)osDetailValue(g,'Validada em',osDate(o.validado_em));
+ osEl(summary,'h3','Descrição');osEl(summary,'div',o.descricao,'ch-desc');if(o.conclusao_tecnica){osEl(summary,'h3','Conclusão técnica');osEl(summary,'div',o.conclusao_tecnica,'ch-desc');}if(o.observacao_validacao){osEl(summary,'h3','Validação / motivo');osEl(summary,'div',o.observacao_validacao,'ch-desc');}
+ const actions=osEl(summary,'div',null,'actions os-detail-actions');
  if(hasPerm('os_editar')&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const edit=osEl(actions,'button','Editar OS','secondary');edit.type='button';edit.onclick=()=>osEditForm(o);}
  osExecuteButton(actions,o,true);
  const allowed=osAllowed(o);if(allowed.length){const select=osEl(actions,'select');select.style.width='auto';select.append(new Option('Alterar status',''));for(const st of allowed)select.append(new Option(osStatusLabels[st],st));const move=osEl(actions,'button','Mover');move.type='button';move.onclick=()=>{if(select.value)osMove(o,select.value,true);};}
- const matBlock=osEl(box,'div');matOsSection(matBlock,o);
- osEl(box,'h3','Checklist');osModelApply(box,o);
+ if(panes.materiais)matOsSection(panes.materiais,o);
+ const progress=osEl(checklist,'div',null,'os-check-summary');const completed=items.filter(i=>i.resultado==='EXECUTADA'||i.resultado==='NAO_APLICAVEL').length;osEl(progress,'strong',completed+' de '+items.length+' atividades concluídas');const bar=osEl(progress,'div',null,'os-progress');osEl(bar,'div').style.width=(items.length?100*completed/items.length:0)+'%';
+ osModelApply(checklist,o);
  const itemLabels={EXECUTADA:'Executada',NAO_EXECUTADA:'Não executada',NAO_APLICAVEL:'Não aplicável'};
  const editable=o.status==='EM_EXECUCAO'&&hasPerm('os_checklist_marcar');
  for(const i of items){
-  const row=osEl(box,'div',null,'os-line os-check-item');
+  const row=osEl(checklist,'div',null,'os-line os-check-item');
   const header=osEl(row,'div',null,'os-check-head');
   const label=osEl(header,'label',null,'os-check-label');
   const check=osEl(label,'input');check.type='checkbox';check.checked=i.resultado==='EXECUTADA';check.disabled=!editable||i.tipo!=='CONFIRMACAO';
@@ -600,13 +662,14 @@ async function osOpen(id){
     if(i.resultado&&i.resultado!=='EXECUTADA'){const reset=osEl(actions,'button','Voltar para pendente','secondary');reset.type='button';reset.onclick=()=>saveResult(null);}
   }
  }
- if(!items.length)osEl(box,'div','Sem atividades cadastradas.','os-meta');
- if(hasPerm('os_checklist_criar')&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const f=osEl(box,'form',null,'os-line');const input=osEl(f,'input');input.placeholder='Nova atividade';input.required=true;input.maxLength=2000;const l=osEl(f,'label');const ck=osEl(l,'input');ck.type='checkbox';ck.checked=true;ck.style.width='auto';l.append(' Obrigatória');const b=osEl(f,'button','Adicionar atividade','secondary');b.type='submit';f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await request('/os/'+o.id+'/checklist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({descricao:input.value.trim(),obrigatorio:ck.checked})});await osLoad();await osOpen(o.id);}catch(e){osError(e,true);}finally{b.disabled=false;}};}
- osHistories(box,o,hist,events,linked);
- }catch(e){box.replaceChildren();osError(e,true);}
+ if(!items.length)osEl(checklist,'div','Sem atividades cadastradas.','os-meta');
+ if(hasPerm('os_checklist_criar')&&!osClosed(o)&&o.status!=='AGUARDANDO_VALIDACAO'){const f=osEl(checklist,'form',null,'os-line os-add-check');const input=osEl(f,'input');input.placeholder='Nova atividade';input.required=true;input.maxLength=2000;const l=osEl(f,'label');const ck=osEl(l,'input');ck.type='checkbox';ck.checked=true;ck.style.width='auto';l.append(' Obrigatória');const b=osEl(f,'button','Adicionar atividade','secondary');b.type='submit';f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await request('/os/'+o.id+'/checklist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({descricao:input.value.trim(),obrigatorio:ck.checked})});await osLoad();await osOpen(o.id);}catch(e){osError(e,true);}finally{b.disabled=false;}};}
+ osHistories(panes.observacoes,panes.historico,o,hist,events,linked);
+ $('osDetailHeader').hidden=false;osDetailSelect(osDetailTab,false);$('osDialogBody').scrollTop=scroll;
+ }catch(e){if(seq===osDetailSeq&&$('osDialog').open){box.replaceChildren();osError(e,true);}}
 }
 function osEnter(tab){$('home').hidden=true;$('osView').hidden=false;$('osNew').hidden=!hasPerm('os_criar')||currentUser?.perfil==='SOLICITANTE';osSetTab(tab);osLoad().catch(()=>{});}
-$('openOS').onclick=()=>osEnter('kanban');$('openCalendar').onclick=()=>osEnter('calendar');$('osBack').onclick=()=>{$('osView').hidden=true;$('home').hidden=false;};$('osReload').onclick=()=>osLoad().catch(()=>{});$('osNew').onclick=()=>osEditForm();$('osDialogClose').onclick=()=>$('osDialog').close();
+$('openOS').onclick=()=>osEnter('kanban');$('openCalendar').onclick=()=>osEnter('calendar');$('osBack').onclick=()=>{$('osView').hidden=true;$('home').hidden=false;};$('osReload').onclick=()=>osLoad().catch(()=>{});$('osNew').onclick=()=>osEditForm();$('osDialogClose').onclick=()=>$('osDialog').close();$('osDialog').addEventListener('close',()=>{osDetailSeq++;osDetailId=null;osDetailTab='resumo';});
 $('osKanbanTab').onclick=()=>osSetTab('kanban');$('osCalendarTab').onclick=()=>osSetTab('calendar');
 for(const id of ['osSearch','osSectorFilter','osPriorityFilter','osResponsibleFilter','osClosed'])$(id).addEventListener(id==='osSearch'?'input':'change',()=>{osRender();osMsg(osFiltered().length+' OS');});
 $('calPrev').onclick=()=>{osCalendarDate=new Date(osCalendarDate.getFullYear(),osCalendarDate.getMonth()-1,1);osRenderCalendar();};$('calNext').onclick=()=>{osCalendarDate=new Date(osCalendarDate.getFullYear(),osCalendarDate.getMonth()+1,1);osRenderCalendar();};$('calToday').onclick=()=>{osCalendarDate=new Date();osRenderCalendar();};
@@ -630,10 +693,10 @@ function historyNote(parent,index){
  if(index===0)osEl(row,'span','Mais recente','note-latest-tag');
  return row;
 }
-function osHistories(box,o,hist,events,linked){
- const notes=osEl(box,'section',null,'ch-history');
- osEl(notes,'h3','OBSERVAÇÕES DA OS');
- const noteList=osEl(notes,'div');
+function osHistories(observacoes,historico,o,hist,events,linked){
+ const notes=osEl(observacoes,'section',null,'ch-history os-notes');
+ osEl(notes,'h3','Observações da OS');
+ const noteList=osEl(notes,'div');if(!events.some(e=>e.tipo==='OBSERVACAO'))osEl(noteList,'div','Nenhuma observação registrada.','os-meta');
  for(const [index,e] of newestFirst(events.filter(x=>x.tipo==='OBSERVACAO')).entries()){
    const row=historyNote(noteList,index);
    osEl(row,'div',e.usuario_nome+' · '+osDate(e.criado_em),'note-meta');
@@ -646,7 +709,7 @@ function osHistories(box,o,hist,events,linked){
  const actions=osEl(f,'div',null,'actions');const save=osEl(actions,'button','Salvar observação','note-save');save.type='submit';
  f.onsubmit=async e=>{e.preventDefault();if(!input.value.trim())return;save.disabled=true;try{await request('/os/'+o.id+'/observacoes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({observacao:input.value.trim(),compartilhar:share.checked})});await osOpen(o.id);}catch(e){osError(e,true);}finally{save.disabled=false;}};
  for(const c of linked){
-   const section=osEl(box,'details',null,'ch-history');section.open=true;osEl(section,'summary','HISTÓRICO DO CHAMADO #'+c.chamado_id);
+   const section=osEl(historico,'details',null,'ch-history');osEl(section,'summary','Chamado #'+c.chamado_id+' · histórico');
    const combined=newestFirst([{id:0,usuario_nome:c.solicitante,criado_em:c.criado_em,observacao:c.descricao,tipo:'ABERTURA_CHAMADO'},...c.observacoes]);
    for(const [index,n] of combined.entries()){
      const row=historyNote(section,index);osEl(row,'div',n.usuario_nome+' · '+osDate(n.criado_em),'note-meta');
@@ -655,7 +718,7 @@ function osHistories(box,o,hist,events,linked){
      osEl(row,'div',n.observacao,'note-text');
    }
  }
- const log=osEl(box,'section',null,'ch-history');osEl(log,'h3','HISTÓRICO DA OS');
+ const log=osEl(historico,'section',null,'ch-history');osEl(log,'h3','Histórico da OS');
  const history=[...hist.map(h=>({id:h.id,source:0,date:h.data_evento,user:h.usuario,title:(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo],text:''})),...events.filter(e=>e.tipo!=='OBSERVACAO').map(e=>({id:e.id,source:1,date:e.criado_em,user:e.usuario_nome,title:({EDICAO:'Edição da OS',PROGRAMACAO:'Alteração de programação',STATUS:'Justificativa de movimentação',VINCULO:'Vinculação de chamado',CHECKLIST:'Checklist'})[e.tipo]||e.tipo,text:e.texto}))].sort((a,b)=>new Date(b.date)-new Date(a.date)||b.source-a.source||b.id-a.id);
  for(const [index,h] of history.entries()){const row=historyNote(log,index);osEl(row,'div',h.user+' · '+osDate(h.date),'note-meta');osEl(row,'strong',h.title);if(h.text)osEl(row,'div',h.text,'note-text');}
 }
