@@ -59,6 +59,8 @@ def authenticated(creds: HTTPAuthorizationCredentials = Depends(bearer)):
             FROM pcm.sessao s JOIN pcm.usuario u ON u.id=s.usuario_id
             WHERE s.token_hash=%s AND s.expira_em>now() AND u.ativo
         """, (token_hash(creds.credentials),)).fetchone()
+        if user:
+            user["permissoes"]=permissoes_perfil(db,user["perfil"])
     if not user:
         raise HTTPException(401, "Sessao invalida ou expirada")
     return user
@@ -67,6 +69,62 @@ def gestor(user=Depends(authenticated)):
     if user["perfil"] != "GESTOR":
         raise HTTPException(403, "Acesso exclusivo do gestor")
     return user
+
+
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",[]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar OS atribuídas / Kanban",["LIDER","TECNICO"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",[]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",[]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_lideres","Ordens de serviço","Alterar líderes responsáveis",[]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",[]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",[]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",[]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",[]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",[]]]
+PERMISSAO_IDS={p[0] for p in PERMISSOES}
+PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
+
+def permissoes_perfil(db,perfil):
+    if perfil=="GESTOR":
+        return {key:True for key in PERMISSAO_IDS}
+    values={p[0]:perfil in p[3] for p in PERMISSOES}
+    for row in db.execute("SELECT funcionalidade,permitido FROM pcm.perfil_permissao WHERE perfil=%s",(perfil,)).fetchall():
+        if row["funcionalidade"] in values:
+            values[row["funcionalidade"]]=row["permitido"]
+    return values
+
+def pode(user,key):
+    return user["perfil"]=="GESTOR" or user.get("permissoes",{}).get(key,False)
+
+def exigir(user,key):
+    if not pode(user,key):
+        raise HTTPException(403,"Funcionalidade nao habilitada para seu perfil")
+
+def exigir_os(user,key):
+    exigir(user,"os_ver")
+    exigir(user,key)
+
+def exigir_chamado(user,key):
+    exigir(user,"chamados_ver")
+    exigir(user,key)
+
+class PermissaoBody(BaseModel):
+    permissoes:dict[str,bool]
+
+@router.get("/perfis/permissoes")
+def matriz_permissoes(user=Depends(gestor)):
+    with connect() as db:
+        return {"funcionalidades":[{"id":p[0],"grupo":p[1],"nome":p[2]} for p in PERMISSOES],
+                "perfis":{perfil:permissoes_perfil(db,perfil) for perfil in ("GESTOR",*PERFIS_EDITAVEIS)}}
+
+@router.put("/perfis/permissoes/{perfil}")
+def salvar_permissoes(perfil:str,body:PermissaoBody,user=Depends(gestor)):
+    if perfil not in PERFIS_EDITAVEIS:
+        raise HTTPException(403,"Permissoes do gestor sao fixas")
+    if set(body.permissoes)!=PERMISSAO_IDS:
+        raise HTTPException(422,"Matriz incompleta ou funcionalidades invalidas")
+    with connect() as db:
+        db.execute("LOCK TABLE pcm.perfil_permissao IN SHARE ROW EXCLUSIVE MODE")
+        antes=permissoes_perfil(db,perfil)
+        mudancas={k:{"antes":antes[k],"depois":v} for k,v in body.permissoes.items() if antes[k]!=v}
+        with db.cursor() as cur:
+            cur.executemany("""INSERT INTO pcm.perfil_permissao(perfil,funcionalidade,permitido)
+                VALUES (%s,%s,%s) ON CONFLICT (perfil,funcionalidade) DO UPDATE SET permitido=excluded.permitido""",
+                [(perfil,k,v) for k,v in body.permissoes.items()])
+        if mudancas:
+            db.execute("INSERT INTO pcm.perfil_permissao_historico(usuario_id,perfil,alteracoes) VALUES (%s,%s,%s::jsonb)",(user["id"],perfil,json.dumps(mudancas)))
+    return {"ok":True}
 
 class Login(BaseModel):
     login: str = Field(min_length=1, max_length=100)
@@ -77,7 +135,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.6.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.7.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -238,7 +296,7 @@ class SetorBody(BaseModel):
 @router.get("/setores")
 def setores(user=Depends(authenticated)):
     with connect() as db:
-        return db.execute("SELECT id,nome,ativo FROM pcm.setor WHERE ativo OR %s ORDER BY nome",(user["perfil"]=="GESTOR",)).fetchall()
+        return db.execute("SELECT id,nome,ativo FROM pcm.setor WHERE ativo OR %s ORDER BY nome",(pode(user,"setor_editar"),)).fetchall()
 
 def save_setor(body, setor_id=None):
     nome=body.nome.strip()
@@ -256,11 +314,13 @@ def save_setor(body, setor_id=None):
         return row
 
 @router.post("/setores",status_code=201)
-def novo_setor(body:SetorBody,user=Depends(gestor)):
+def novo_setor(body:SetorBody,user=Depends(authenticated)):
+    exigir(user,"setor_editar")
     return save_setor(body)
 
 @router.put("/setores/{setor_id}")
-def editar_setor(setor_id:int,body:SetorBody,user=Depends(gestor)):
+def editar_setor(setor_id:int,body:SetorBody,user=Depends(authenticated)):
+    exigir(user,"setor_editar")
     return save_setor(body,setor_id)
 
 class EquipamentoBody(BaseModel):
@@ -284,7 +344,7 @@ def equipamentos(user=Depends(authenticated)):
                    s.nome AS setor
             FROM pcm.equipamento e LEFT JOIN pcm.setor s ON s.id=e.setor_id
             WHERE e.ativo OR %s ORDER BY e.nome,e.id
-        """,(user["perfil"]=="GESTOR",)).fetchall()
+        """,(pode(user,"equip_editar"),)).fetchall()
 
 def save_equipamento(body,equipamento_id=None):
     nome=body.nome.strip()
@@ -311,16 +371,19 @@ def save_equipamento(body,equipamento_id=None):
         """,(nome,*vals,body.ativo,equipamento_id)).fetchone()
 
 @router.post("/equipamentos",status_code=201)
-def novo_equipamento(body:EquipamentoBody,user=Depends(gestor)):
+def novo_equipamento(body:EquipamentoBody,user=Depends(authenticated)):
+    exigir(user,"equip_editar")
     return save_equipamento(body)
 
 @router.put("/equipamentos/{equipamento_id}")
-def editar_equipamento(equipamento_id:int,body:EquipamentoBody,user=Depends(gestor)):
+def editar_equipamento(equipamento_id:int,body:EquipamentoBody,user=Depends(authenticated)):
+    exigir(user,"equip_editar")
     return save_equipamento(body,equipamento_id)
 
 
 @router.post("/equipamentos/sincronizar")
-def sincronizar_equipamentos(user=Depends(gestor)):
+def sincronizar_equipamentos(user=Depends(authenticated)):
+    exigir(user,"equip_sync")
     if not CPS_CONFIG.exists():
         raise HTTPException(503,"Configure a conexao CPS no servidor antes de sincronizar")
     try:
@@ -382,6 +445,7 @@ class ChamadoNovo(BaseModel):
 
 @router.get("/chamados")
 def chamados(user=Depends(authenticated)):
+    exigir_chamado(user,"chamados_ver")
     with connect() as db:
         return db.execute("""
             SELECT c.id,c.solicitante_id,u.nome AS solicitante,c.setor_id,s.nome AS setor,
@@ -396,10 +460,11 @@ def chamados(user=Depends(authenticated)):
             LEFT JOIN pcm.ordem_servico o ON o.id=v.os_id
             WHERE %s OR c.solicitante_id=%s
             ORDER BY c.criado_em DESC,c.id DESC
-        """,(user["perfil"] in ("GESTOR","LIDER","TECNICO"),user["id"])).fetchall()
+        """,(pode(user,"chamados_todos"),user["id"])).fetchall()
 
 @router.post("/chamados",status_code=201)
 def novo_chamado(body:ChamadoNovo,user=Depends(authenticated)):
+    exigir_chamado(user,"chamados_criar")
     descricao=body.descricao.strip()
     local=(body.local_descricao or "").strip() or None
     if not descricao or (body.equipamento_id is None and not local):
@@ -429,7 +494,9 @@ def acao_chamado(chamado_id:int,body:ChamadoAcao,user=Depends(authenticated)):
         row=db.execute("SELECT id,status,solicitante_id FROM pcm.chamado WHERE id=%s FOR UPDATE",(chamado_id,)).fetchone()
         if not row:
             raise HTTPException(404,"Chamado nao encontrado")
-        gestor_atual=user["perfil"]=="GESTOR"
+        exigir(user,"chamados_ver")
+        if body.status=="CANCELADO":exigir(user,"chamados_cancelar")
+        gestor_atual=pode(user,"chamados_triagem") and (pode(user,"chamados_todos") or row["solicitante_id"]==user["id"])
         if not gestor_atual:
             if row["solicitante_id"]!=user["id"]:
                 raise HTTPException(404,"Chamado nao encontrado")
@@ -450,12 +517,13 @@ class ChamadoObservacao(BaseModel):
 
 def verifica_acesso_chamado(db,chamado_id,user):
     row=db.execute("SELECT id FROM pcm.chamado WHERE id=%s AND (solicitante_id=%s OR %s)",
-                   (chamado_id,user["id"],user["perfil"] in ("GESTOR","LIDER","TECNICO"))).fetchone()
+                   (chamado_id,user["id"],pode(user,"chamados_todos"))).fetchone()
     if not row:
         raise HTTPException(404,"Chamado nao encontrado")
 
 @router.get("/chamados/{chamado_id}/observacoes")
 def observacoes_chamado(chamado_id:int,response:Response,user=Depends(authenticated)):
+    exigir_chamado(user,"chamados_ver")
     response.headers["Cache-Control"]="no-store"
     with connect() as db:
         verifica_acesso_chamado(db,chamado_id,user)
@@ -467,6 +535,7 @@ def observacoes_chamado(chamado_id:int,response:Response,user=Depends(authentica
 
 @router.post("/chamados/{chamado_id}/observacoes",status_code=201)
 def nova_observacao_chamado(chamado_id:int,body:ChamadoObservacao,user=Depends(authenticated)):
+    exigir_chamado(user,"chamados_observar")
     obs=body.observacao.strip()
     if not obs:
         raise HTTPException(422,"Informe uma observacao")
@@ -613,12 +682,16 @@ def os_vincular(db,chamado_id,os_id,user):
     os_evento(db,os_id,user,"VINCULO","Chamado #"+str(chamado_id)+" vinculado.")
 
 @router.get("/os/responsaveis")
-def os_responsaveis(user=Depends(planejador_pcm)):
+def os_responsaveis(user=Depends(authenticated)):
+    exigir(user,"os_ver")
+    if not any(pode(user,p) for p in ("os_criar","os_editar","os_lideres","os_tecnicos")):
+        raise HTTPException(403,"Funcionalidade nao habilitada")
     with connect() as db:
         return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil IN ('LIDER','TECNICO') ORDER BY nome").fetchall()
 
 @router.get("/os")
-def listar_os(response:Response,user=Depends(equipe_pcm)):
+def listar_os(response:Response,user=Depends(authenticated)):
+    exigir_os(user,"os_ver")
     response.headers["Cache-Control"]="no-store"
     with connect() as db:
         return db.execute("""
@@ -646,8 +719,24 @@ def listar_os(response:Response,user=Depends(equipe_pcm)):
         """,(user["perfil"]=="GESTOR",user["id"],user["perfil"])).fetchall()
 
 @router.post("/os",status_code=201)
-def criar_os(body:OSNova,user=Depends(gestor)):
+def criar_os(body:OSNova,user=Depends(authenticated)):
+    exigir_os(user,"os_criar")
     with connect() as db:
+        if body.chamado_id is not None:
+            exigir(user,"chamados_ver")
+            verifica_acesso_chamado(db,body.chamado_id,user)
+        if user["perfil"]=="LIDER" and user["id"] not in body.lideres:
+            raise HTTPException(422,"Inclua seu usuario como lider da nova OS")
+        if user["perfil"]=="TECNICO" and user["id"] not in body.tecnicos:
+            raise HTTPException(422,"Inclua seu usuario como tecnico da nova OS")
+        if user["perfil"]=="SOLICITANTE":
+            raise HTTPException(403,"Solicitante nao pode assumir OS")
+        if not pode(user,"os_lideres") and set(body.lideres)-({user["id"]} if user["perfil"]=="LIDER" else set()):
+            raise HTTPException(403,"Sem permissao para atribuir lideres")
+        if not pode(user,"os_tecnicos") and set(body.tecnicos)-({user["id"]} if user["perfil"]=="TECNICO" else set()):
+            raise HTTPException(403,"Sem permissao para atribuir tecnicos")
+        if (body.previsto_inicio or body.previsto_fim) and not pode(user,"os_programar"):
+            raise HTTPException(403,"Sem permissao de programacao")
         dados,ids=os_dados(db,body)
         row=db.execute("""
             INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,local_descricao,
@@ -660,7 +749,8 @@ def criar_os(body:OSNova,user=Depends(gestor)):
         return row
 
 @router.put("/os/{os_id}")
-def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
+def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
+    exigir_os(user,"os_editar")
     with connect() as db:
         old=os_acesso(db,os_id,user,True)
         os_editar_aberta(old)
@@ -668,8 +758,11 @@ def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
             raise HTTPException(409,"Retorne a OS para execucao antes de editar")
         dados,ids=os_dados(db,body)
         anteriores=os_atribuicoes(db,os_id)
-        if user["perfil"]=="LIDER" and {i for i,p in ids if p=="LIDER"}!={i for i,p in anteriores if p=="LIDER"}:
-            raise HTTPException(403,"Somente o gestor pode alterar os lideres da OS")
+        for papel,key in (("LIDER","os_lideres"),("TECNICO","os_tecnicos")):
+            if {i for i,p in ids if p==papel}!={i for i,p in anteriores if p==papel} and not pode(user,key):
+                raise HTTPException(403,"Sem permissao para alterar "+papel)
+        if (body.previsto_inicio!=old["previsto_inicio"] or body.previsto_fim!=old["previsto_fim"]) and not pode(user,"os_programar"):
+            raise HTTPException(403,"Sem permissao de programacao")
         if db.execute("SELECT 1 FROM pcm.os_chamado x JOIN pcm.chamado c ON c.id=x.chamado_id WHERE x.os_id=%s AND (c.setor_id<>%s OR (c.equipamento_id IS NOT NULL AND c.equipamento_id IS DISTINCT FROM %s::bigint)) LIMIT 1",(os_id,body.setor_id,body.equipamento_id)).fetchone():
             raise HTTPException(409,"Nao altere setor ou equipamento de uma OS com chamado incompatível")
         if old["status"]=="PROGRAMADA" and not (body.previsto_inicio and body.previsto_fim):
@@ -684,7 +777,8 @@ def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
     return {"id":os_id}
 
 @router.patch("/os/{os_id}/status")
-def mover_os(os_id:int,body:OSStatusBody,user=Depends(equipe_pcm)):
+def mover_os(os_id:int,body:OSStatusBody,user=Depends(authenticated)):
+    exigir(user,"os_ver")
     with connect() as db:
         old=os_acesso(db,os_id,user,True)
         atual=old["status"]
@@ -696,10 +790,11 @@ def mover_os(os_id:int,body:OSStatusBody,user=Depends(equipe_pcm)):
             return {"id":os_id,"status":atual}
         if novo not in OS_TRANSICOES.get(atual,set()):
             raise HTTPException(409,"Movimentacao nao permitida")
-        if (novo in ("FINALIZADA","CANCELADA") or atual=="AGUARDANDO_VALIDACAO") and user["perfil"]!="GESTOR":
-            raise HTTPException(403,"Acao exclusiva do gestor")
-        if user["perfil"]=="TECNICO" and novo in ("A_PLANEJAR","PROGRAMADA"):
-            raise HTTPException(403,"Programacao exclusiva do gestor ou lider")
+        if (novo=="FINALIZADA" or atual=="AGUARDANDO_VALIDACAO") and user["perfil"]!="GESTOR":
+            raise HTTPException(403,"Validacao exclusiva do gestor")
+        if novo=="CANCELADA":exigir(user,"os_cancelar")
+        else:exigir(user,"os_mover")
+        if novo in ("A_PLANEJAR","PROGRAMADA"):exigir(user,"os_programar")
         if novo=="PROGRAMADA" and not (old["previsto_inicio"] and old["previsto_fim"]):
             raise HTTPException(422,"Informe inicio e termino previstos")
         if novo=="AGUARDANDO_VALIDACAO":
@@ -724,7 +819,8 @@ def mover_os(os_id:int,body:OSStatusBody,user=Depends(equipe_pcm)):
     return {"id":os_id,"status":novo}
 
 @router.patch("/os/{os_id}/programacao")
-def os_programacao(os_id:int,body:OSPrazoBody,user=Depends(planejador_pcm)):
+def os_programacao(os_id:int,body:OSPrazoBody,user=Depends(authenticated)):
+    exigir_os(user,"os_programar")
     os_validar_datas(body.previsto_inicio,body.previsto_fim)
     with connect() as db:
         old=os_acesso(db,os_id,user,True)
@@ -740,8 +836,11 @@ def os_programacao(os_id:int,body:OSPrazoBody,user=Depends(planejador_pcm)):
     return {"id":os_id}
 
 @router.post("/chamados/{chamado_id}/vincular-os")
-def vincular_os_existente(chamado_id:int,body:OSVinculoBody,user=Depends(gestor)):
+def vincular_os_existente(chamado_id:int,body:OSVinculoBody,user=Depends(authenticated)):
+    exigir_os(user,"os_vincular")
+    exigir(user,"chamados_ver")
     with connect() as db:
+        verifica_acesso_chamado(db,chamado_id,user)
         row=os_acesso(db,body.os_id,user,True)
         os_editar_aberta(row)
         if row["status"]=="AGUARDANDO_VALIDACAO":
@@ -750,7 +849,8 @@ def vincular_os_existente(chamado_id:int,body:OSVinculoBody,user=Depends(gestor)
     return {"id":body.os_id}
 
 @router.get("/os/{os_id}/historico")
-def historico_os(os_id:int,user=Depends(equipe_pcm)):
+def historico_os(os_id:int,user=Depends(authenticated)):
+    exigir_os(user,"os_ver")
     with connect() as db:
         os_acesso(db,os_id,user)
         return db.execute("""
@@ -760,7 +860,8 @@ def historico_os(os_id:int,user=Depends(equipe_pcm)):
         """,(os_id,)).fetchall()
 
 @router.get("/os/{os_id}/checklist")
-def os_checklist(os_id:int,user=Depends(equipe_pcm)):
+def os_checklist(os_id:int,user=Depends(authenticated)):
+    exigir_os(user,"os_ver")
     with connect() as db:
         os_acesso(db,os_id,user)
         return db.execute("""
@@ -770,7 +871,8 @@ def os_checklist(os_id:int,user=Depends(equipe_pcm)):
         """,(os_id,)).fetchall()
 
 @router.post("/os/{os_id}/checklist",status_code=201)
-def os_novo_item(os_id:int,body:OSItemBody,user=Depends(planejador_pcm)):
+def os_novo_item(os_id:int,body:OSItemBody,user=Depends(authenticated)):
+    exigir_os(user,"os_checklist_criar")
     desc=body.descricao.strip()
     if not desc:
         raise HTTPException(422,"Informe a atividade")
@@ -786,15 +888,16 @@ def os_novo_item(os_id:int,body:OSItemBody,user=Depends(planejador_pcm)):
         """,(os_id,os_id,desc,body.obrigatorio)).fetchone()
 
 @router.patch("/os/{os_id}/checklist/{item_id}")
-def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(equipe_pcm)):
+def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(authenticated)):
+    exigir_os(user,"os_checklist_marcar")
     obs=(body.observacao or "").strip() or None
     if body.resultado in ("NAO_APLICAVEL","NAO_EXECUTADA") and not obs:
         raise HTTPException(422,"Informe a justificativa")
     with connect() as db:
         old=os_acesso(db,os_id,user,True)
         os_editar_aberta(old)
-        if old["status"]=="AGUARDANDO_VALIDACAO":
-            raise HTTPException(409,"Retorne a OS para execucao antes de alterar o checklist")
+        if old["status"]!="EM_EXECUCAO":
+            raise HTTPException(409,"Checklist disponivel somente durante a execucao")
         row=db.execute("""
             UPDATE pcm.os_checklist_item SET resultado=%s,observacao=%s,
             respondido_por=CASE WHEN %s::text IS NULL THEN NULL ELSE %s END,
@@ -849,13 +952,15 @@ class OSObservacaoBody(BaseModel):
     compartilhar:bool=False
 
 @router.get("/os/{os_id}/eventos")
-def os_eventos(os_id:int,user=Depends(equipe_pcm)):
+def os_eventos(os_id:int,user=Depends(authenticated)):
+    exigir_os(user,"os_ver")
     with connect() as db:
         os_acesso(db,os_id,user)
         return db.execute("SELECT id,usuario_nome,tipo,texto,compartilhado,criado_em FROM pcm.os_evento WHERE os_id=%s ORDER BY criado_em DESC,id DESC",(os_id,)).fetchall()
 
 @router.get("/os/{os_id}/historico-chamados")
-def os_historico_chamados(os_id:int,user=Depends(equipe_pcm)):
+def os_historico_chamados(os_id:int,user=Depends(authenticated)):
+    exigir_os(user,"os_ver")
     with connect() as db:
         os_acesso(db,os_id,user)
         return db.execute("""
@@ -867,7 +972,9 @@ def os_historico_chamados(os_id:int,user=Depends(equipe_pcm)):
         """,(os_id,)).fetchall()
 
 @router.post("/os/{os_id}/observacoes",status_code=201)
-def os_nova_observacao(os_id:int,body:OSObservacaoBody,user=Depends(equipe_pcm)):
+def os_nova_observacao(os_id:int,body:OSObservacaoBody,user=Depends(authenticated)):
+    exigir_os(user,"os_observar")
+    if body.compartilhar:exigir(user,"os_compartilhar")
     obs=body.observacao.strip()
     if not obs:raise HTTPException(422,"Informe uma observacao")
     with connect() as db:
