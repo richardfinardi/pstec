@@ -6,6 +6,7 @@ import hmac
 import json
 import secrets
 from pathlib import Path
+from datetime import datetime, timezone
 
 import psycopg
 from psycopg.rows import dict_row
@@ -76,7 +77,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.4.1"}
+        return {"status":"ok","modulo":"PCM","versao":"0.5.0"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -475,6 +476,312 @@ def nova_observacao_chamado(chamado_id:int,body:ChamadoObservacao,user=Depends(a
             VALUES (%s,%s,%s,%s)
             RETURNING id,usuario_id,usuario_nome,observacao,criado_em
         """,(chamado_id,user["id"],user["nome"],obs)).fetchone()
+
+
+# Ordens de servico e Kanban
+NaturezaOS=Literal["CORRETIVA","PREVENTIVA","PREDITIVA","MELHORIA","INSTALACAO","INSPECAO"]
+PrioridadeOS=Literal["URGENTE","ALTA","MEDIA","BAIXA"]
+StatusOS=Literal["A_PLANEJAR","PROGRAMADA","EM_EXECUCAO","AGUARDANDO_COMPRA","AGUARDANDO_TERCEIRO","PARALISADA","AGUARDANDO_VALIDACAO","FINALIZADA","CANCELADA"]
+OS_TERMINAIS={"FINALIZADA","CANCELADA"}
+OS_TRANSICOES={
+    "A_PLANEJAR":{"PROGRAMADA","EM_EXECUCAO","AGUARDANDO_COMPRA","AGUARDANDO_TERCEIRO","CANCELADA"},
+    "PROGRAMADA":{"A_PLANEJAR","EM_EXECUCAO","AGUARDANDO_COMPRA","AGUARDANDO_TERCEIRO","CANCELADA"},
+    "EM_EXECUCAO":{"AGUARDANDO_COMPRA","AGUARDANDO_TERCEIRO","PARALISADA","AGUARDANDO_VALIDACAO","CANCELADA"},
+    "AGUARDANDO_COMPRA":{"A_PLANEJAR","PROGRAMADA","EM_EXECUCAO","AGUARDANDO_TERCEIRO","PARALISADA","CANCELADA"},
+    "AGUARDANDO_TERCEIRO":{"A_PLANEJAR","PROGRAMADA","EM_EXECUCAO","AGUARDANDO_COMPRA","PARALISADA","CANCELADA"},
+    "PARALISADA":{"A_PLANEJAR","PROGRAMADA","EM_EXECUCAO","AGUARDANDO_COMPRA","AGUARDANDO_TERCEIRO","CANCELADA"},
+    "AGUARDANDO_VALIDACAO":{"FINALIZADA","EM_EXECUCAO","CANCELADA"},
+}
+
+class OSBody(BaseModel):
+    titulo:str=Field(min_length=1,max_length=200)
+    descricao:str=Field(min_length=1,max_length=10000)
+    setor_id:int
+    equipamento_id:int|None=None
+    local_descricao:str|None=Field(default=None,max_length=300)
+    natureza:NaturezaOS="CORRETIVA"
+    especialidade:str|None=Field(default=None,max_length=150)
+    prioridade:PrioridadeOS="MEDIA"
+    previsto_inicio:datetime|None=None
+    previsto_fim:datetime|None=None
+    responsaveis:list[int]=Field(default_factory=list,max_length=100)
+
+class OSNova(OSBody):
+    chamado_id:int|None=None
+
+class OSStatusBody(BaseModel):
+    status:StatusOS
+    status_anterior:StatusOS
+    observacao:str|None=Field(default=None,max_length=10000)
+
+class OSPrazoBody(BaseModel):
+    previsto_inicio:datetime|None=None
+    previsto_fim:datetime|None=None
+
+class OSVinculoBody(BaseModel):
+    os_id:int
+
+class OSItemBody(BaseModel):
+    descricao:str=Field(min_length=1,max_length=2000)
+    obrigatorio:bool=True
+
+class OSItemResposta(BaseModel):
+    resultado:Literal["EXECUTADA","NAO_EXECUTADA","NAO_APLICAVEL"]|None=None
+    observacao:str|None=Field(default=None,max_length=4000)
+
+def equipe_pcm(user=Depends(authenticated)):
+    if user["perfil"] not in ("GESTOR","LIDER","TECNICO"):
+        raise HTTPException(403,"Acesso exclusivo da manutencao")
+    return user
+
+def planejador_pcm(user=Depends(equipe_pcm)):
+    if user["perfil"] not in ("GESTOR","LIDER"):
+        raise HTTPException(403,"Acesso exclusivo do gestor ou lider")
+    return user
+
+def os_acesso(db,os_id,user,lock=False):
+    row=db.execute("""
+        SELECT o.* FROM pcm.ordem_servico o
+        WHERE o.id=%s AND (%s OR EXISTS(
+            SELECT 1 FROM pcm.os_responsavel r WHERE r.os_id=o.id AND r.usuario_id=%s
+        ))
+    """+(" FOR UPDATE OF o" if lock else ""),(os_id,user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchone()
+    if not row:
+        raise HTTPException(404,"OS nao encontrada")
+    return row
+
+def os_editar_aberta(row):
+    if row["status"] in OS_TERMINAIS:
+        raise HTTPException(409,"OS encerrada ou cancelada")
+
+def os_validar_datas(inicio,fim):
+    if (inicio and inicio.utcoffset() is None) or (fim and fim.utcoffset() is None):
+        raise HTTPException(422,"Informe datas com fuso horario")
+    if fim and inicio and fim<inicio:
+        raise HTTPException(422,"Termino anterior ao inicio")
+
+def os_dados(db,body):
+    titulo=body.titulo.strip()
+    desc=body.descricao.strip()
+    local=(body.local_descricao or "").strip() or None
+    if not titulo or not desc or (body.equipamento_id is None and not local):
+        raise HTTPException(422,"Informe titulo, descricao e equipamento ou local")
+    os_validar_datas(body.previsto_inicio,body.previsto_fim)
+    if not db.execute("SELECT 1 FROM pcm.setor WHERE id=%s AND ativo",(body.setor_id,)).fetchone():
+        raise HTTPException(422,"Selecione um setor ativo")
+    if body.equipamento_id is not None and not db.execute("SELECT 1 FROM pcm.equipamento WHERE id=%s AND ativo",(body.equipamento_id,)).fetchone():
+        raise HTTPException(422,"Selecione um equipamento ativo")
+    ids=sorted(set(body.responsaveis))
+    if ids:
+        encontrados=db.execute("SELECT id FROM pcm.usuario WHERE id=ANY(%s::bigint[]) AND ativo AND perfil IN ('GESTOR','LIDER','TECNICO')",(ids,)).fetchall()
+        if len(encontrados)!=len(ids):
+            raise HTTPException(422,"Responsavel inativo ou invalido")
+    return (titulo,desc,body.equipamento_id,body.setor_id,local,body.natureza,
+            (body.especialidade or "").strip() or None,body.prioridade,body.previsto_inicio,body.previsto_fim),ids
+
+def os_salvar_responsaveis(db,os_id,ids):
+    db.execute("DELETE FROM pcm.os_responsavel WHERE os_id=%s",(os_id,))
+    with db.cursor() as cur:
+        cur.executemany("INSERT INTO pcm.os_responsavel(os_id,usuario_id) VALUES (%s,%s)",[(os_id,i) for i in ids])
+
+def os_vincular(db,chamado_id,os_id):
+    c=db.execute("SELECT * FROM pcm.chamado WHERE id=%s FOR UPDATE",(chamado_id,)).fetchone()
+    if not c:
+        raise HTTPException(404,"Chamado nao encontrado")
+    if c["status"] not in ("ABERTO","EM_ANALISE"):
+        raise HTTPException(409,"Chamado nao esta disponivel para vinculacao")
+    if db.execute("SELECT 1 FROM pcm.os_chamado WHERE chamado_id=%s",(chamado_id,)).fetchone():
+        raise HTTPException(409,"Chamado ja vinculado")
+    o=db.execute("SELECT setor_id,equipamento_id FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
+    if c["setor_id"]!=o["setor_id"] or (c["equipamento_id"] is not None and c["equipamento_id"]!=o["equipamento_id"]):
+        raise HTTPException(409,"Setor ou equipamento do chamado difere da OS")
+    db.execute("INSERT INTO pcm.os_chamado(chamado_id,os_id) VALUES (%s,%s)",(chamado_id,os_id))
+    db.execute("UPDATE pcm.chamado SET status='VINCULADO',motivo=NULL WHERE id=%s",(chamado_id,))
+
+@router.get("/os/responsaveis")
+def os_responsaveis(user=Depends(planejador_pcm)):
+    with connect() as db:
+        return db.execute("SELECT id,nome,perfil FROM pcm.usuario WHERE ativo AND perfil IN ('GESTOR','LIDER','TECNICO') ORDER BY nome").fetchall()
+
+@router.get("/os")
+def listar_os(response:Response,user=Depends(equipe_pcm)):
+    response.headers["Cache-Control"]="no-store"
+    with connect() as db:
+        return db.execute("""
+            SELECT o.*,s.nome AS setor,e.nome AS equipamento,
+              COALESCE(r.responsaveis,'[]'::jsonb) AS responsaveis,
+              COALESCE(c.chamados,'[]'::jsonb) AS chamados,
+              COALESCE(k.total,0) AS checklist_total,COALESCE(k.respondidos,0) AS checklist_respondidos
+            FROM pcm.ordem_servico o
+            JOIN pcm.setor s ON s.id=o.setor_id
+            LEFT JOIN pcm.equipamento e ON e.id=o.equipamento_id
+            LEFT JOIN LATERAL (
+                SELECT jsonb_agg(jsonb_build_object('id',u.id,'nome',u.nome) ORDER BY u.nome) AS responsaveis
+                FROM pcm.os_responsavel x JOIN pcm.usuario u ON u.id=x.usuario_id WHERE x.os_id=o.id
+            ) r ON true
+            LEFT JOIN LATERAL (
+                SELECT jsonb_agg(x.chamado_id ORDER BY x.chamado_id) AS chamados FROM pcm.os_chamado x WHERE x.os_id=o.id
+            ) c ON true
+            LEFT JOIN LATERAL (
+                SELECT count(*) AS total,count(*) FILTER(WHERE respondido_em IS NOT NULL) AS respondidos
+                FROM pcm.os_checklist_item WHERE os_id=o.id
+            ) k ON true
+            WHERE %s OR EXISTS(SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s)
+            ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
+                     o.previsto_fim NULLS LAST,o.id DESC
+        """,(user["perfil"] in ("GESTOR","LIDER"),user["id"])).fetchall()
+
+@router.post("/os",status_code=201)
+def criar_os(body:OSNova,user=Depends(gestor)):
+    with connect() as db:
+        dados,ids=os_dados(db,body)
+        row=db.execute("""
+            INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,local_descricao,
+                natureza,especialidade,prioridade,previsto_inicio,previsto_fim,criado_por,atualizado_por)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
+        """,(*dados,user["id"],user["id"])).fetchone()
+        os_salvar_responsaveis(db,row["id"],ids)
+        if body.chamado_id is not None:
+            os_vincular(db,body.chamado_id,row["id"])
+        return row
+
+@router.put("/os/{os_id}")
+def editar_os(os_id:int,body:OSBody,user=Depends(planejador_pcm)):
+    with connect() as db:
+        old=os_acesso(db,os_id,user,True)
+        os_editar_aberta(old)
+        if old["status"]=="AGUARDANDO_VALIDACAO":
+            raise HTTPException(409,"Retorne a OS para execucao antes de editar")
+        dados,ids=os_dados(db,body)
+        if db.execute("SELECT 1 FROM pcm.os_chamado x JOIN pcm.chamado c ON c.id=x.chamado_id WHERE x.os_id=%s AND (c.setor_id<>%s OR (c.equipamento_id IS NOT NULL AND c.equipamento_id IS DISTINCT FROM %s::bigint)) LIMIT 1",(os_id,body.setor_id,body.equipamento_id)).fetchone():
+            raise HTTPException(409,"Nao altere setor ou equipamento de uma OS com chamado incompatível")
+        if old["status"]=="PROGRAMADA" and not (body.previsto_inicio and body.previsto_fim):
+            raise HTTPException(422,"OS programada exige inicio e termino previstos")
+        db.execute("""
+            UPDATE pcm.ordem_servico SET titulo=%s,descricao=%s,equipamento_id=%s,setor_id=%s,
+             local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,atualizado_por=%s WHERE id=%s
+        """,(*dados,user["id"],os_id))
+        os_salvar_responsaveis(db,os_id,ids)
+    return {"id":os_id}
+
+@router.patch("/os/{os_id}/status")
+def mover_os(os_id:int,body:OSStatusBody,user=Depends(equipe_pcm)):
+    with connect() as db:
+        old=os_acesso(db,os_id,user,True)
+        atual=old["status"]
+        novo=body.status
+        obs=(body.observacao or "").strip() or None
+        if atual!=body.status_anterior:
+            raise HTTPException(409,"Status alterado por outro usuario. Atualize o quadro.")
+        if novo==atual:
+            return {"id":os_id,"status":atual}
+        if novo not in OS_TRANSICOES.get(atual,set()):
+            raise HTTPException(409,"Movimentacao nao permitida")
+        if (novo in ("FINALIZADA","CANCELADA") or atual=="AGUARDANDO_VALIDACAO") and user["perfil"]!="GESTOR":
+            raise HTTPException(403,"Acao exclusiva do gestor")
+        if user["perfil"]=="TECNICO" and novo in ("A_PLANEJAR","PROGRAMADA"):
+            raise HTTPException(403,"Programacao exclusiva do gestor ou lider")
+        if novo=="PROGRAMADA" and not (old["previsto_inicio"] and old["previsto_fim"]):
+            raise HTTPException(422,"Informe inicio e termino previstos")
+        if novo=="AGUARDANDO_VALIDACAO":
+            if not obs:
+                raise HTTPException(422,"Informe a conclusao tecnica")
+            if db.execute("SELECT 1 FROM pcm.os_checklist_item WHERE os_id=%s AND obrigatorio AND (respondido_em IS NULL OR resultado IS NULL OR resultado='NAO_EXECUTADA') LIMIT 1",(os_id,)).fetchone():
+                raise HTTPException(409,"Checklist obrigatorio pendente")
+        if novo=="FINALIZADA" and db.execute("SELECT 1 FROM pcm.os_checklist_item WHERE os_id=%s AND obrigatorio AND (respondido_em IS NULL OR resultado IS NULL OR resultado='NAO_EXECUTADA') LIMIT 1",(os_id,)).fetchone():
+            raise HTTPException(409,"Checklist obrigatorio pendente")
+        if (novo=="CANCELADA" or atual=="AGUARDANDO_VALIDACAO" and novo=="EM_EXECUCAO") and not obs:
+            raise HTTPException(422,"Informe o motivo")
+        db.execute("""
+            UPDATE pcm.ordem_servico SET status=%s,atualizado_por=%s,
+              inicio_real=CASE WHEN %s='EM_EXECUCAO' THEN COALESCE(inicio_real,now()) ELSE inicio_real END,
+              fim_real=CASE WHEN %s='AGUARDANDO_VALIDACAO' THEN now() WHEN %s='EM_EXECUCAO' THEN NULL ELSE fim_real END,
+              conclusao_tecnica=CASE WHEN %s='AGUARDANDO_VALIDACAO' THEN %s ELSE conclusao_tecnica END,
+              observacao_validacao=CASE WHEN %s IN ('FINALIZADA','CANCELADA') OR (%s='AGUARDANDO_VALIDACAO' AND %s='EM_EXECUCAO') THEN %s ELSE observacao_validacao END
+            WHERE id=%s
+        """,(novo,user["id"],novo,novo,novo,novo,obs,novo,atual,novo,obs,os_id))
+        # Preserva justificativas de transicoes nos chamados vinculados? Nao altera chamados.
+    return {"id":os_id,"status":novo}
+
+@router.patch("/os/{os_id}/programacao")
+def os_programacao(os_id:int,body:OSPrazoBody,user=Depends(planejador_pcm)):
+    os_validar_datas(body.previsto_inicio,body.previsto_fim)
+    with connect() as db:
+        old=os_acesso(db,os_id,user,True)
+        os_editar_aberta(old)
+        if old["status"]=="AGUARDANDO_VALIDACAO":
+            raise HTTPException(409,"OS aguardando validacao")
+        if old["status"]=="PROGRAMADA" and not (body.previsto_inicio and body.previsto_fim):
+            raise HTTPException(422,"OS programada exige inicio e termino previstos")
+        db.execute("UPDATE pcm.ordem_servico SET previsto_inicio=%s,previsto_fim=%s,atualizado_por=%s WHERE id=%s",
+                   (body.previsto_inicio,body.previsto_fim,user["id"],os_id))
+    return {"id":os_id}
+
+@router.post("/chamados/{chamado_id}/vincular-os")
+def vincular_os_existente(chamado_id:int,body:OSVinculoBody,user=Depends(gestor)):
+    with connect() as db:
+        row=os_acesso(db,body.os_id,user,True)
+        os_editar_aberta(row)
+        if row["status"]=="AGUARDANDO_VALIDACAO":
+            raise HTTPException(409,"OS aguardando validacao")
+        os_vincular(db,chamado_id,body.os_id)
+    return {"id":body.os_id}
+
+@router.get("/os/{os_id}/historico")
+def historico_os(os_id:int,user=Depends(equipe_pcm)):
+    with connect() as db:
+        os_acesso(db,os_id,user)
+        return db.execute("""
+            SELECT h.id,h.status_anterior,h.status_novo,h.data_evento,u.nome AS usuario
+            FROM pcm.os_historico h JOIN pcm.usuario u ON u.id=h.usuario_id
+            WHERE h.os_id=%s ORDER BY h.data_evento DESC,h.id DESC
+        """,(os_id,)).fetchall()
+
+@router.get("/os/{os_id}/checklist")
+def os_checklist(os_id:int,user=Depends(equipe_pcm)):
+    with connect() as db:
+        os_acesso(db,os_id,user)
+        return db.execute("""
+            SELECT i.*,u.nome AS respondido_nome FROM pcm.os_checklist_item i
+            LEFT JOIN pcm.usuario u ON u.id=i.respondido_por
+            WHERE i.os_id=%s ORDER BY i.ordem,i.id
+        """,(os_id,)).fetchall()
+
+@router.post("/os/{os_id}/checklist",status_code=201)
+def os_novo_item(os_id:int,body:OSItemBody,user=Depends(planejador_pcm)):
+    desc=body.descricao.strip()
+    if not desc:
+        raise HTTPException(422,"Informe a atividade")
+    with connect() as db:
+        old=os_acesso(db,os_id,user,True)
+        os_editar_aberta(old)
+        if old["status"]=="AGUARDANDO_VALIDACAO":
+            raise HTTPException(409,"OS aguardando validacao")
+        return db.execute("""
+            INSERT INTO pcm.os_checklist_item(os_id,ordem,descricao,tipo,obrigatorio)
+            VALUES (%s,(SELECT COALESCE(max(ordem),0)+1 FROM pcm.os_checklist_item WHERE os_id=%s),%s,'CONFIRMACAO',%s)
+            RETURNING id
+        """,(os_id,os_id,desc,body.obrigatorio)).fetchone()
+
+@router.patch("/os/{os_id}/checklist/{item_id}")
+def os_responder_item(os_id:int,item_id:int,body:OSItemResposta,user=Depends(equipe_pcm)):
+    obs=(body.observacao or "").strip() or None
+    if body.resultado in ("NAO_APLICAVEL","NAO_EXECUTADA") and not obs:
+        raise HTTPException(422,"Informe a justificativa")
+    with connect() as db:
+        old=os_acesso(db,os_id,user,True)
+        os_editar_aberta(old)
+        if old["status"]!="EM_EXECUCAO":
+            raise HTTPException(409,"Checklist disponivel durante a execucao")
+        row=db.execute("""
+            UPDATE pcm.os_checklist_item SET resultado=%s,observacao=%s,
+            respondido_por=CASE WHEN %s::text IS NULL THEN NULL ELSE %s END,
+            respondido_em=CASE WHEN %s::text IS NULL THEN NULL ELSE now() END
+            WHERE os_id=%s AND id=%s AND tipo='CONFIRMACAO' RETURNING id
+        """,(body.resultado,obs,body.resultado,user["id"],body.resultado,os_id,item_id)).fetchone()
+        if not row:
+            raise HTTPException(404,"Atividade nao encontrada")
+        return row
 
 def setup():
     if CONFIG.exists():
