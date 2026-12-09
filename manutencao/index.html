@@ -11,6 +11,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 'Segoe UI',system-ui,sans-serif}header{background:var(--blue);color:white;padding:14px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0}header img{width:85px;max-height:42px;object-fit:contain;background:white;padding:5px;border-radius:6px}header strong{display:block;font-size:17px}header small{opacity:.85}main{max-width:1100px;margin:0 auto;padding:32px 20px}.box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;box-shadow:0 8px 30px #1229470c}.login{max-width:430px;margin:7vh auto}.eyebrow{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:var(--blue)}h1{font-size:26px;margin:8px 0}p{color:var(--muted)}label{display:block;font-weight:600;margin:18px 0 5px}input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}button{border:0;border-radius:8px;background:var(--blue);color:white;font:inherit;font-weight:650;cursor:pointer;padding:12px 18px}button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid #74a6ff;outline-offset:2px}.full{width:100%;margin-top:20px}.error{color:#b91c1c;font-size:13px;min-height:20px;margin-top:12px}.bar{margin-left:auto;display:flex;align-items:center;gap:12px}.bar button{border:1px solid #ffffff66;background:transparent;padding:6px 12px}.badge{display:inline-block;background:#e9f5d8;color:#386414;font-weight:650;padding:5px 10px;border-radius:20px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:20px}.module{border:1px solid var(--border);padding:16px;border-radius:10px}.module strong{display:block}.module small{color:var(--muted)}[hidden]{display:none!important}@media(max-width:500px){header{padding:12px;gap:8px}header img{width:65px}header strong{font-size:15px}main{padding:18px 12px}.box{padding:20px}.bar span{display:none}.login{margin:4vh auto}}
 .user-module{text-align:left;background:var(--panel);color:var(--text);font-weight:400}.user-module:hover{border-color:var(--blue)}.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.table-wrap{overflow-x:auto;margin-top:18px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid var(--border)}th{font-size:12px;color:var(--muted)}td button,.secondary{background:#e5edf8;color:var(--blue);padding:7px 12px}select{font:inherit;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);width:100%}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.active-check{width:auto;margin-right:8px}.feedback{min-height:24px;margin-top:12px;color:var(--muted)}
 .brand-pair{display:flex;align-items:center;gap:14px;background:white;border-radius:10px;padding:9px 14px;flex-shrink:0}.brand-pair img{padding:0;background:transparent;border-radius:0;object-fit:contain;max-height:none;display:block}.brand-pair .brand-rf{width:185px;height:auto}.brand-pair .brand-pstec{width:125px;height:63px}.brand-divider{width:1px;height:38px;background:#dbe3ee}.header-title{min-width:0}header{z-index:20;gap:20px} @media(max-width:700px){header{flex-wrap:wrap;gap:10px;padding:10px 12px}.brand-pair{gap:8px;padding:5px 9px}.brand-pair .brand-rf{width:132px}.brand-pair .brand-pstec{width:90px;height:46px}.brand-divider{height:26px}.header-title{flex:1}.bar{margin-left:auto}} @media(max-width:420px){.header-title{flex-basis:calc(100% - 85px);order:2}.bar{order:3}.brand-pair{order:1}} 
+textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:12px;font:inherit;color:var(--text);background:var(--panel)}.check-row{display:flex;flex-wrap:wrap;gap:12px 22px}.check-row label{display:flex;align-items:center;gap:6px}.check-row input{width:auto}.ch-card{border:1px solid var(--border);border-left:4px solid #64748b;border-radius:8px;padding:14px;margin:10px 0;overflow-wrap:anywhere}.ch-card[data-status="ABERTO"]{border-left-color:#2563eb}.ch-card[data-status="EM_ANALISE"]{border-left-color:#d97706}.ch-card[data-status="VINCULADO"]{border-left-color:#16a34a}.ch-card[data-status="REJEITADO"],.ch-card[data-status="CANCELADO"]{border-left-color:#b91c1c}.ch-meta{font-size:13px;color:var(--muted);margin:5px 0}.ch-desc{white-space:pre-wrap;margin:10px 0}.ch-alert{color:#b91c1c;font-weight:650;font-size:13px}.ch-card .actions{margin-top:8px}.ch-card button{padding:6px 11px;font-size:13px}.ch-card .badge{background:#e5edf8;color:var(--blue)}
 </style>
 </head>
 <body>
@@ -20,7 +21,7 @@
 <div class="eyebrow">Acesso independente</div><h1>Controle de manutenção</h1>
 <form id="loginForm"><label for="login">Usuário</label><input id="login" autocomplete="username" required maxlength="100" autocapitalize="none"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required maxlength="256"><button class="full" id="submit" type="submit">Entrar</button><div id="message" role="status" class="error"></div></form>
 </section>
-<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><div class="grid" id="modules" hidden><div class="module"><strong>Chamados</strong><small>Em implantação</small></div><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openEquip"><strong>Equipamentos e setores</strong><small>Cadastro e integração CPS</small></button><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
+<section id="home" hidden class="box"><div class="eyebrow">Central de manutenção</div><h1 id="welcome"></h1><span class="badge" id="role"></span><div class="grid" id="modules" hidden><button type="button" class="module user-module" id="openChamados"><strong>Chamados</strong></button><div class="module"><strong>Ordens de serviço / Kanban</strong><small>Em implantação</small></div><div class="module"><strong>Calendário</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openEquip"><strong>Equipamentos e setores</strong><small>Cadastro e integração CPS</small></button><div class="module"><strong>Checklists e preventivas</strong><small>Em implantação</small></div><div class="module"><strong>Compras CPS</strong><small>Em implantação</small></div><button type="button" class="module user-module" id="openUsers"><strong>Usuários e permissões</strong><small>Cadastrar e gerenciar</small></button></div></section>
 <section id="usersView" class="box" hidden>
 <div class="toolbar"><div><div class="eyebrow">Parametrizações</div><h1>Usuários e permissões</h1></div><button id="backHome" class="secondary" type="button">Voltar</button></div>
 
@@ -52,7 +53,19 @@
 </div><label><input id="equipActive" type="checkbox" class="active-check" checked>Ativo</label><p id="equipOriginNote"></p><div class="actions"><button type="submit" id="equipSave">Salvar</button><button type="button" class="secondary" id="equipCancel">Cancelar</button></div></form>
 <div class="form-grid"><div><label for="equipSearch">Pesquisar equipamento</label><input id="equipSearch" placeholder="Nome, TAG, setor ou código"></div><div><label for="equipSource">Origem</label><select id="equipSource"><option value="">Todas</option><option>CPS</option><option>PCM</option></select></div><div><label for="equipStatus">Situação</label><select id="equipStatus"><option value="active">Ativos</option><option value="all">Todos</option><option value="inactive">Inativos</option></select></div></div>
 <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Origem</th><th>Código CPS</th><th>TAG</th><th>Setor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="equipRows"></tbody></table></div>
-</section></main>
+</section><section id="chamadosView" class="box" hidden>
+<div class="toolbar"><div><div class="eyebrow">Manutenção</div><h1>Chamados</h1></div><button id="chBack" type="button" class="secondary">Voltar</button></div>
+<div class="actions"><button id="chNew" type="button">Novo chamado</button><button id="chReload" type="button" class="secondary">Atualizar</button></div>
+<div class="feedback" id="chMsg" role="status"></div>
+<form id="chForm" hidden><h2>Novo chamado</h2><div class="form-grid">
+<div><label for="chSector">Setor</label><select id="chSector" required></select></div>
+<div><label for="chEquip">Equipamento</label><select id="chEquip"></select></div>
+<div><label for="chLocal">Local</label><input id="chLocal" maxlength="300" placeholder="Local, caso não haja equipamento"></div>
+</div><label for="chDesc">Descrição do problema</label><textarea id="chDesc" required maxlength="10000"></textarea>
+<div class="check-row"><label><input type="checkbox" id="chParado">Equipamento parado</label><label><input type="checkbox" id="chImpacto">Impacto na produção</label><label><input type="checkbox" id="chRisco">Risco de acidente</label></div>
+<div class="actions"><button id="chSave" type="submit">Abrir chamado</button><button id="chCancel" type="button" class="secondary">Cancelar</button></div></form>
+<div class="form-grid"><div><label for="chSearch">Pesquisar</label><input id="chSearch" placeholder="Número, solicitante, setor, equipamento ou descrição"></div><div><label for="chFilter">Status</label><select id="chFilter"><option value="">Todos</option><option value="ABERTO">Aberto</option><option value="EM_ANALISE">Em análise</option><option value="VINCULADO">Vinculado a OS</option><option value="REJEITADO">Rejeitado</option><option value="CANCELADO">Cancelado</option></select></div></div>
+<div id="chRows"></div></section></main>
 <script>
 'use strict';
 const API='https://pstec.consultoriarf.net/pcm';
@@ -70,13 +83,13 @@ async function request(path, options={}){
   return data;
 }
 function showLogin(message=''){
-  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
+  token='';sessionStorage.removeItem(KEY);$('home').hidden=true;$('chamadosView').hidden=true;$('usersView').hidden=true;$('equipView').hidden=true;$('userForm').hidden=true;$('editSenha').value='';$('userBar').hidden=true;$('loginView').hidden=false;$('senha').value='';$('message').textContent=message;
 }
 function showHome(user){
   $('loginView').hidden=true;$('home').hidden=false;$('userBar').hidden=false;
   $('welcome').textContent='Bem-vindo, '+user.nome;
   $('userName').textContent=user.nome;$('role').textContent=user.perfil;
-  $('modules').hidden=user.perfil!=='GESTOR';
+  $('modules').hidden=false;for(const child of $('modules').children)child.hidden=user.perfil!=='GESTOR'&&child.id!=='openChamados';
 }
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();$('submit').disabled=true;$('message').textContent='';
@@ -204,6 +217,78 @@ $('equipSync').onclick=async()=>{
  $('equipSync').disabled=true;equipFeedback('Sincronizando máquinas...');
  try{const r=await request('/equipamentos/sincronizar',{method:'POST'});await loadEquip();equipFeedback(r.total+' máquinas sincronizadas ('+r.ativos+' ativas, '+r.inativos+' inativas).');}
  catch(e){equipError(e);}finally{$('equipSync').disabled=false;}
+};
+
+
+let chRows=[],chSectors=[],chEquipment=[];
+const chStatus={ABERTO:'Aberto',EM_ANALISE:'Em análise',VINCULADO:'Vinculado a OS',REJEITADO:'Rejeitado',CANCELADO:'Cancelado'};
+function chFeedback(t,bad=false){$('chMsg').textContent=t;$('chMsg').style.color=bad?'#b91c1c':'';}
+function chError(e){if(e.status===401)showLogin(e.message);else chFeedback(e.message,true);}
+function chElement(parent,tag,value,cls=''){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;}
+function chRender(){
+ const q=$('chSearch').value.trim().toLowerCase(),status=$('chFilter').value,target=$('chRows');target.replaceChildren();
+ const filtered=chRows.filter(c=>(!status||c.status===status)&&[c.id,c.solicitante,c.setor,c.equipamento,c.local_descricao,c.descricao].some(v=>String(v??'').toLowerCase().includes(q)));
+ for(const c of filtered){
+   const card=document.createElement('article');card.className='ch-card';card.dataset.status=c.status;target.append(card);
+   const header=document.createElement('div');header.className='toolbar';card.append(header);
+   chElement(header,'strong','#'+c.id+' · '+[c.equipamento,c.local_descricao].filter(Boolean).join(' / '));
+   chElement(header,'span',chStatus[c.status]||c.status,'badge');
+   chElement(card,'div',c.solicitante+' · '+c.setor+' · '+new Date(c.criado_em).toLocaleString('pt-BR'),'ch-meta');
+   const alerts=[c.equipamento_parado?'Equipamento parado':'',c.impacto_producao?'Impacto na produção':'',c.risco_acidente?'Risco de acidente':''].filter(Boolean);
+   if(alerts.length)chElement(card,'div',alerts.join(' · '),'ch-alert');
+   chElement(card,'div',c.descricao,'ch-desc');
+   if(c.motivo)chElement(card,'div','Motivo: '+c.motivo,'ch-meta');
+   if(c.os_id)chElement(card,'div','OS #'+c.os_id+' · '+(c.os_status||''),'ch-meta');
+   let actions=[];
+   if(currentUser?.perfil==='GESTOR'){
+      if(c.status==='ABERTO')actions=[['EM_ANALISE','Analisar'],['REJEITADO','Rejeitar'],['CANCELADO','Cancelar']];
+      if(c.status==='EM_ANALISE')actions=[['ABERTO','Voltar para aberto'],['REJEITADO','Rejeitar'],['CANCELADO','Cancelar']];
+      if(['REJEITADO','CANCELADO'].includes(c.status))actions=[['ABERTO','Reabrir chamado']];
+   }else if(c.solicitante_id===currentUser?.id&&c.status==='ABERTO')actions=[['CANCELADO','Cancelar']];
+   if(actions.length){
+     const row=document.createElement('div');row.className='actions';card.append(row);
+     for(const [st,label] of actions){const b=chElement(row,'button',label,'secondary');b.type='button';b.onclick=()=>chAction(c.id,st,b);}
+   }
+ }
+ chFeedback(filtered.length+' chamado(s)');
+}
+async function chLoad(){
+ chFeedback('Carregando...');
+ try{chRows=await request('/chamados');chRender();}catch(e){chError(e);}
+}
+async function chNew(){
+ $('chNew').disabled=true;
+ try{
+  [chSectors,chEquipment]=await Promise.all([request('/setores'),request('/equipamentos')]);
+  $('chForm').reset();
+  $('chSector').replaceChildren(new Option('Selecione',''));
+  for(const s of chSectors.filter(s=>s.ativo))$('chSector').append(new Option(s.nome,String(s.id)));
+  $('chEquip').replaceChildren(new Option('Sem equipamento',''));
+  for(const e of chEquipment.filter(e=>e.ativo))$('chEquip').append(new Option(e.nome+(e.tag?' · '+e.tag:''),String(e.id)));
+  if(!chSectors.some(s=>s.ativo)){chFeedback('Nenhum setor ativo cadastrado.',true);return;}
+  $('chForm').hidden=false;$('chSector').focus();
+ }catch(e){chError(e);}finally{$('chNew').disabled=false;}
+}
+async function chAction(id,status,button){
+ let motivo=null;
+ if(['REJEITADO','CANCELADO'].includes(status)){motivo=prompt('Informe o motivo:');if(!motivo?.trim())return;}
+ button.disabled=true;
+ try{await request('/chamados/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,motivo})});await chLoad();}
+ catch(e){chError(e);}finally{button.disabled=false;}
+}
+$('openChamados').onclick=()=>{$('home').hidden=true;$('chamadosView').hidden=false;$('chForm').hidden=true;chLoad();};
+$('chBack').onclick=()=>{$('chamadosView').hidden=true;$('chForm').hidden=true;$('home').hidden=false;};
+$('chReload').onclick=chLoad;$('chNew').onclick=chNew;$('chCancel').onclick=()=>{$('chForm').hidden=true;};
+$('chSearch').oninput=chRender;$('chFilter').onchange=chRender;
+$('chEquip').onchange=()=>{const e=chEquipment.find(e=>String(e.id)===$('chEquip').value);if(e?.setor_id&&chSectors.some(s=>s.id===e.setor_id&&s.ativo))$('chSector').value=String(e.setor_id);};
+$('chForm').onsubmit=async e=>{
+ e.preventDefault();$('chSave').disabled=true;
+ try{
+ const data={setor_id:Number($('chSector').value),equipamento_id:$('chEquip').value?Number($('chEquip').value):null,local_descricao:$('chLocal').value.trim()||null,descricao:$('chDesc').value.trim(),equipamento_parado:$('chParado').checked,impacto_producao:$('chImpacto').checked,risco_acidente:$('chRisco').checked};
+ if(!data.equipamento_id&&!data.local_descricao){chFeedback('Informe o equipamento ou o local.',true);return;}
+ const result=await request('/chamados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ $('chForm').hidden=true;$('chFilter').value='';$('chSearch').value='';await chLoad();chFeedback('Chamado #'+result.id+' aberto.');
+ }catch(e){chError(e);}finally{$('chSave').disabled=false;}
 };
 
 if(token)request('/auth/me').then(showHome).catch(e=>showLogin(e.message));
