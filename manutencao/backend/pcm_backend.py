@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 BASE = Path(__file__).resolve().parent
 CONFIG = BASE / "pcm_config.local.json"
 ITERATIONS = 600_000
+MIN_PASSWORD_LENGTH = 4
 router = APIRouter(prefix="/pcm", tags=["PCM"])
 bearer = HTTPBearer(auto_error=False)
 
@@ -146,8 +147,8 @@ def setup():
             login_name=input("Login do primeiro gestor: ").strip().lower()
             if not nome or not login_name:
                 raise ValueError("Nome e login obrigatorios")
-            pwd=getpass.getpass("Senha do gestor (minimo 12 caracteres): ")
-            if len(pwd)<12 or len(pwd)>256 or pwd!=getpass.getpass("Confirme a senha: "):
+            pwd=getpass.getpass(f"Senha do gestor (minimo {MIN_PASSWORD_LENGTH} caracteres): ")
+            if len(pwd)<MIN_PASSWORD_LENGTH or len(pwd)>256 or pwd!=getpass.getpass("Confirme a senha: "):
                 raise ValueError("Senha invalida ou confirmacao diferente")
             db.execute("INSERT INTO pcm.usuario(nome,login,senha_hash,perfil) VALUES (%s,%s,%s,'GESTOR')",
                        (nome,login_name,hash_password(pwd)))
@@ -156,8 +157,29 @@ def setup():
             json.dump(cfg,f,indent=2)
     print("Configuracao PCM concluida. Proteja o arquivo local; nao envie ao GitHub.")
 
+def change_password():
+    login_name=input("Login do usuario PCM: ").strip().lower()
+    if not login_name:
+        raise ValueError("Informe o login")
+    pwd=getpass.getpass(f"Nova senha (minimo {MIN_PASSWORD_LENGTH} caracteres): ")
+    if not MIN_PASSWORD_LENGTH <= len(pwd) <= 256:
+        raise ValueError("Tamanho de senha invalido")
+    if pwd!=getpass.getpass("Confirme a nova senha: "):
+        raise ValueError("Confirmacao diferente")
+    with connect() as db:
+        user=db.execute("UPDATE pcm.usuario SET senha_hash=%s WHERE lower(trim(login))=%s AND ativo RETURNING id",
+                        (hash_password(pwd),login_name)).fetchone()
+        if not user:
+            raise ValueError("Usuario ativo nao encontrado")
+        db.execute("DELETE FROM pcm.sessao WHERE usuario_id=%s",(user["id"],))
+        db.execute("DELETE FROM pcm.login_tentativa WHERE chave=%s",(token_hash(login_name),))
+    print("Senha atualizada. Sessoes anteriores encerradas.")
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",choices=["setup"])
-    parser.parse_args()
-    setup()
+    parser.add_argument("action",choices=["setup","change-password"])
+    args=parser.parse_args()
+    if args.action=="setup":
+        setup()
+    else:
+        change_password()
