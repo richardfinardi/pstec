@@ -76,7 +76,7 @@ def gestor(user=Depends(authenticated)):
     return user
 
 
-PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]],["modelos_ver","Modelos de checklist","Visualizar modelos",["LIDER"]],["modelos_editar","Modelos de checklist","Criar e versionar modelos",["LIDER"]],["modelos_aplicar","Modelos de checklist","Aplicar modelo à OS",["LIDER"]],["preventivas_ver","Manutenção preventiva","Visualizar planos e histórico",["LIDER"]],["preventivas_editar","Manutenção preventiva","Cadastrar e editar planos",["LIDER"]],["preventivas_gerar","Manutenção preventiva","Gerar OS preventivas vencidas e próximas",["LIDER"]],["materiais_ver","Materiais e compras","Consultar produtos, estoque e necessidades da OS",["LIDER","TECNICO"]],["materiais_solicitar","Materiais e compras","Registrar necessidades de materiais e serviços",["LIDER","TECNICO"]],["materiais_aprovar","Materiais e compras","Conferir e aprovar necessidades",["LIDER"]]]
+PERMISSOES=[["chamados_ver","Chamados","Visualizar chamados",["LIDER","TECNICO","SOLICITANTE"]],["chamados_todos","Chamados","Visualizar chamados de outros usuários",["LIDER","TECNICO"]],["chamados_criar","Chamados","Abrir chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_triagem","Chamados","Analisar, rejeitar e reabrir chamados",["LIDER"]],["chamados_cancelar","Chamados","Cancelar chamado",["LIDER","TECNICO","SOLICITANTE"]],["chamados_observar","Chamados","Incluir observações",["LIDER","TECNICO","SOLICITANTE"]],["os_ver","Ordens de serviço","Visualizar ordens de serviço / Kanban",["LIDER","TECNICO"]],["os_todas","Ordens de serviço","Visualizar todas as OS (sem restrição de responsável)",["LIDER"]],["os_criar","Ordens de serviço","Criar OS e converter chamado",["LIDER"]],["os_vincular","Ordens de serviço","Vincular chamado a OS existente",["LIDER"]],["os_editar","Ordens de serviço","Editar OS",["LIDER"]],["os_tecnicos","Ordens de serviço","Alterar técnicos responsáveis",["LIDER"]],["os_mover","Ordens de serviço","Movimentar OS e enviar para validação",["LIDER","TECNICO"]],["os_cancelar","Ordens de serviço","Cancelar OS",["LIDER"]],["os_validar","Ordens de serviço","Validar e encerrar OS",["LIDER"]],["os_retornar_validacao","Ordens de serviço","Retornar OS da validação para execução",["LIDER"]],["os_observar","Ordens de serviço","Incluir observações internas",["LIDER","TECNICO"]],["os_compartilhar","Ordens de serviço","Compartilhar observações no chamado",["LIDER","TECNICO"]],["os_checklist_criar","Checklist","Adicionar atividades",["LIDER"]],["os_checklist_marcar","Checklist","Preencher checklist em execução",["LIDER","TECNICO"]],["calendario_ver","Calendário","Visualizar calendário",["LIDER","TECNICO"]],["os_programar","Calendário","Programar e reprogramar OS",["LIDER"]],["equip_ver","Equipamentos e setores","Visualizar cadastro de equipamentos",["LIDER"]],["equip_editar","Equipamentos e setores","Cadastrar e editar equipamentos",["LIDER"]],["equip_sync","Equipamentos e setores","Sincronizar máquinas do CPS",["LIDER"]],["setor_editar","Equipamentos e setores","Cadastrar e editar setores",["LIDER"]],["qr_imprimir","Equipamentos e setores","Gerar e imprimir etiquetas QR Code",["LIDER"]],["modelos_ver","Modelos de checklist","Visualizar modelos",["LIDER"]],["modelos_editar","Modelos de checklist","Criar e versionar modelos",["LIDER"]],["modelos_aplicar","Modelos de checklist","Aplicar modelo à OS",["LIDER"]],["preventivas_ver","Manutenção preventiva","Visualizar planos e histórico",["LIDER"]],["preventivas_editar","Manutenção preventiva","Cadastrar e editar planos",["LIDER"]],["preventivas_gerar","Manutenção preventiva","Gerar OS preventivas vencidas e próximas",["LIDER"]],["materiais_ver","Materiais e compras","Consultar produtos, estoque e necessidades da OS",["LIDER","TECNICO"]],["materiais_solicitar","Materiais e compras","Registrar necessidades de materiais e serviços",["LIDER","TECNICO"]],["materiais_aprovar","Materiais e compras","Conferir e aprovar necessidades",["LIDER"]],["os_custo_previsto_ver","Custos da manutenção","Visualizar custo previsto",["LIDER"]],["os_custo_previsto_editar","Custos da manutenção","Cadastrar e alterar custo previsto",["LIDER"]],["os_custo_realizado_ver","Custos da manutenção","Visualizar custo realizado de compras e saídas",["LIDER"]]]
 PERMISSAO_IDS={p[0] for p in PERMISSOES}
 PERFIS_EDITAVEIS=("LIDER","TECNICO","SOLICITANTE")
 
@@ -140,7 +140,7 @@ def health():
     try:
         with connect() as db:
             db.execute("SELECT 1 FROM pcm.sessao LIMIT 1")
-        return {"status":"ok","modulo":"PCM","versao":"0.9.8"}
+        return {"status":"ok","modulo":"PCM","versao":"0.9.9"}
     except Exception:
         raise HTTPException(503, "Banco PCM indisponivel")
 
@@ -599,6 +599,8 @@ class OSBody(BaseModel):
     previsto_inicio:datetime|None=None
     previsto_fim:datetime|None=None
     tecnicos:list[int]=Field(max_length=100)
+    horas_previstas:Decimal|None=Field(default=None,ge=0,max_digits=12,decimal_places=2)
+    custo_previsto:Decimal|None=Field(default=None,ge=0,max_digits=18,decimal_places=2)
 
 class OSNova(OSBody):
     chamado_id:int|None=None
@@ -718,7 +720,7 @@ def listar_os(response:Response,user=Depends(authenticated)):
     exigir_os(user,"os_ver")
     response.headers["Cache-Control"]="no-store"
     with connect() as db:
-        return db.execute("""
+        rows=db.execute("""
             SELECT o.*,s.nome AS setor,e.nome AS equipamento,
               COALESCE(r.responsaveis,'[]'::jsonb) AS responsaveis,
               COALESCE(c.chamados,'[]'::jsonb) AS chamados,
@@ -743,6 +745,9 @@ def listar_os(response:Response,user=Depends(authenticated)):
             ORDER BY CASE o.prioridade WHEN 'URGENTE' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END,
                      o.previsto_fim NULLS LAST,o.id DESC
         """,(pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
+    if not pode(user,"os_custo_previsto_ver"):
+        for row in rows:row.pop("custo_previsto",None)
+    return rows
 
 @router.post("/os",status_code=201)
 def criar_os(body:OSNova,user=Depends(authenticated)):
@@ -760,12 +765,15 @@ def criar_os(body:OSNova,user=Depends(authenticated)):
         if (body.previsto_inicio or body.previsto_fim) and not pode(user,"os_programar"):
             raise HTTPException(403,"Sem permissao de programacao")
         dados,ids=os_dados(db,body)
+        if "custo_previsto" in body.model_fields_set:
+            exigir(user,"os_custo_previsto_ver");exigir(user,"os_custo_previsto_editar")
         row=db.execute("""
             INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,local_descricao,
-                natureza,especialidade,prioridade,previsto_inicio,previsto_fim,criado_por,atualizado_por)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
-        """,(*dados,user["id"],user["id"])).fetchone()
+                natureza,especialidade,prioridade,previsto_inicio,previsto_fim,horas_previstas,custo_previsto,criado_por,atualizado_por)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status
+        """,(*dados,body.horas_previstas,body.custo_previsto,user["id"],user["id"])).fetchone()
         os_salvar_responsaveis(db,row["id"],ids)
+        if body.custo_previsto is not None:os_evento(db,row["id"],user,"EDICAO",f"Custo previsto: (vazio) → {body.custo_previsto}")
         if body.modelo_id is not None:
             exigir(user,"modelos_aplicar")
             exigir(user,"os_checklist_criar")
@@ -785,6 +793,11 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
         dados,ids=os_dados(db,body)
         # Campo descontinuado: nao apagar informacoes historicas em edicoes.
         dados=(*dados[:4],old["local_descricao"],*dados[5:])
+        horas=body.horas_previstas if "horas_previstas" in body.model_fields_set else old["horas_previstas"]
+        custo=old["custo_previsto"]
+        if "custo_previsto" in body.model_fields_set:
+            exigir(user,"os_custo_previsto_ver");exigir(user,"os_custo_previsto_editar")
+            custo=body.custo_previsto
         anteriores=os_atribuicoes(db,os_id)
         for papel,key in (("TECNICO","os_tecnicos"),):
             if {i for i,p in ids if p==papel}!={i for i,p in anteriores if p==papel} and not pode(user,key):
@@ -797,8 +810,8 @@ def editar_os(os_id:int,body:OSBody,user=Depends(authenticated)):
             raise HTTPException(422,"OS programada exige inicio e termino previstos")
         db.execute("""
             UPDATE pcm.ordem_servico SET titulo=%s,descricao=%s,equipamento_id=%s,setor_id=%s,
-             local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,atualizado_por=%s WHERE id=%s
-        """,(*dados,user["id"],os_id))
+             local_descricao=%s,natureza=%s,especialidade=%s,prioridade=%s,previsto_inicio=%s,previsto_fim=%s,horas_previstas=%s,custo_previsto=%s,atualizado_por=%s WHERE id=%s
+        """,(*dados,horas,custo,user["id"],os_id))
         os_salvar_responsaveis(db,os_id,ids)
         novo=db.execute("SELECT * FROM pcm.ordem_servico WHERE id=%s",(os_id,)).fetchone()
         os_auditar_edicao(db,os_id,user,old,novo,anteriores,os_atribuicoes(db,os_id),"EDICAO")
@@ -983,7 +996,7 @@ def os_atribuicoes(db,os_id):
 
 def os_auditar_edicao(db,os_id,user,old,new,antes,depois,tipo):
     labels={"titulo":"Titulo","descricao":"Descricao","equipamento_id":"Equipamento","setor_id":"Setor","local_descricao":"Local",
-            "natureza":"Natureza","especialidade":"Especialidade","prioridade":"Prioridade","previsto_inicio":"Inicio previsto","previsto_fim":"Termino previsto"}
+            "natureza":"Natureza","especialidade":"Especialidade","prioridade":"Prioridade","previsto_inicio":"Inicio previsto","previsto_fim":"Termino previsto","horas_previstas":"Horas previstas"}
     def fmt(v):
         return str(v) if v is not None else "(vazio)"
     def nome_ref(campo,v):
@@ -1008,6 +1021,8 @@ def os_auditar_edicao(db,os_id,user,old,new,antes,depois,tipo):
                 return ", ".join(x["nome"] for x in db.execute("SELECT nome FROM pcm.usuario WHERE id=ANY(%s::bigint[]) ORDER BY nome,id",(list(ids),)).fetchall())
             dif.append(label+": "+nomes(a)+" → "+nomes(b))
     os_evento(db,os_id,user,tipo,"\n".join(dif) if dif else "Registro salvo sem alteracao de campos.")
+    if old["custo_previsto"]!=new["custo_previsto"]:
+        os_evento(db,os_id,user,"EDICAO","Custo previsto: "+fmt(old["custo_previsto"])+" → "+fmt(new["custo_previsto"]))
 
 class OSObservacaoBody(BaseModel):
     observacao:str=Field(min_length=1,max_length=10000)
@@ -1018,7 +1033,10 @@ def os_eventos(os_id:int,user=Depends(authenticated)):
     exigir_os(user,"os_ver")
     with connect() as db:
         os_acesso(db,os_id,user)
-        return db.execute("SELECT id,usuario_nome,tipo,texto,compartilhado,criado_em FROM pcm.os_evento WHERE os_id=%s ORDER BY criado_em DESC,id DESC",(os_id,)).fetchall()
+        rows=db.execute("SELECT id,usuario_nome,tipo,texto,compartilhado,criado_em FROM pcm.os_evento WHERE os_id=%s ORDER BY criado_em DESC,id DESC",(os_id,)).fetchall()
+    if not pode(user,"os_custo_previsto_ver"):
+        rows=[e for e in rows if not (e["tipo"]=="EDICAO" and e["texto"].startswith("Custo previsto: "))]
+    return rows
 
 @router.get("/os/{os_id}/historico-chamados")
 def os_historico_chamados(os_id:int,user=Depends(authenticated)):
@@ -1318,9 +1336,9 @@ def preventiva_gerar(ator=None):
                 dates=db.execute("""SELECT (%s::date+%s::time) AT TIME ZONE 'America/Sao_Paulo' AS inicio""",(p["proxima_data"],p["horario"])).fetchone()
                 start=dates["inicio"];end=start+timedelta(minutes=p["duracao_min"])
                 row=db.execute("""INSERT INTO pcm.ordem_servico(titulo,descricao,equipamento_id,setor_id,natureza,prioridade,
-                   status,previsto_inicio,previsto_fim,criado_por,atualizado_por)
-                   VALUES (%s,%s,%s,%s,'PREVENTIVA',%s,'PROGRAMADA',%s,%s,%s,%s) RETURNING id""",
-                   (p["nome"],p["descricao"] or p["nome"],p["equipamento_id"],p["setor_id"],p["prioridade"],start,end,user["id"],user["id"])).fetchone()
+                   status,previsto_inicio,previsto_fim,horas_previstas,criado_por,atualizado_por)
+                   VALUES (%s,%s,%s,%s,'PREVENTIVA',%s,'PROGRAMADA',%s,%s,%s,%s,%s) RETURNING id""",
+                   (p["nome"],p["descricao"] or p["nome"],p["equipamento_id"],p["setor_id"],p["prioridade"],start,end,(Decimal(p["duracao_min"])/60).quantize(Decimal("0.01")),user["id"],user["id"])).fetchone()
                 oid=row["id"]
                 os_salvar_responsaveis(db,oid,[(t["id"],"TECNICO") for t in tech])
                 aplicar_modelo(db,oid,p["modelo_id"],user,p["setor_id"],p["equipamento_id"],"PREVENTIVA",fixado=True)
@@ -1625,7 +1643,11 @@ def material_necessidades(os_id:int|None=None,user=Depends(authenticated)):
              SELECT 1 FROM pcm.os_responsavel x WHERE x.os_id=o.id AND x.usuario_id=%s AND x.papel='TECNICO')))
             ORDER BY CASE WHEN n.status='PENDENTE' THEN 0 ELSE 1 END,n.id DESC
         """,(os_id,os_id,pode(user,"os_todas"),user["perfil"],user["id"],user["perfil"],user["id"])).fetchall()
-    return material_enriquecer_necessidades(rows)
+    rows=material_enriquecer_necessidades(rows)
+    if not pode(user,"os_custo_realizado_ver"):
+        for n in rows:
+            if n.get("rastreio_cps"):material_oc_ocultar_valores([n["rastreio_cps"]])
+    return rows
 
 @router.post("/os/{os_id}/materiais",status_code=201)
 def material_criar(os_id:int,body:MaterialBody,user=Depends(authenticated)):
@@ -1891,6 +1913,40 @@ def material_revisar(mid:int,body:MaterialRevisao,user=Depends(authenticated)):
     if st=="APROVADA_PENDENTE_CPS":return material_enviar_cps(mid,user)
     return {"id":mid,"status":st}
 
+def material_oc_ocultar_valores(rows):
+    for x in rows:
+        for oc in x.get("ordens_compra") or []:
+            oc.pop("valor_total_item_oc",None)
+
+@router.get("/os/{os_id}/custos")
+def os_custos(os_id:int,user=Depends(authenticated)):
+    exigir_os(user,"os_custo_realizado_ver")
+    with connect() as db:os_acesso(db,os_id,user)
+    # Valor acumulado das quantidades recebidas e vinculadas, ao preco da OC.
+    # Nao e valor fiscal da NF; nao somar o total de uma OC compartilhada.
+    with cps_connect() as db:rows=material_rastreio(db,[os_id])
+    total=Decimal("0");incompleto=0
+    for x in rows:
+        if x["cancelado"]:continue
+        item_incompleto=False;recebido_vinculado=Decimal("0")
+        for oc in x.get("ordens_compra") or []:
+            if oc.get("cancelado"):continue
+            q=oc.get("qtde_entregue_vinculada")
+            if q is None:
+                item_incompleto=True;continue
+            q=Decimal(str(q))
+            if q<=0:continue
+            qtd=oc.get("qtde_total_item_oc");valor=oc.get("valor_total_item_oc")
+            if qtd is None or Decimal(str(qtd))<=0 or valor is None:
+                item_incompleto=True;continue
+            total+=q*Decimal(str(valor))/Decimal(str(qtd))
+            recebido_vinculado+=q
+        entregue=x.get("qtde_entregue")
+        if entregue is not None and Decimal(str(entregue))>recebido_vinculado:
+            item_incompleto=True
+        if item_incompleto:incompleto+=1
+    return {"custo_realizado_compras":total.quantize(Decimal("0.01")),"itens_incompletos":incompleto}
+
 @router.get("/os/{os_id}/materiais/cps")
 def material_cps(os_id:int,user=Depends(authenticated)):
     material_acesso(user);exigir(user,"os_ver")
@@ -1901,6 +1957,10 @@ def material_cps(os_id:int,user=Depends(authenticated)):
           i.cod_produto,i.cod_interno,i.descricao,i.unidade,i.qtde,i.cod_deposito,i.vl_custo_unitario,i.vl_custo_total
           FROM public.tsaida_e e JOIN public.tsaidaax i ON i.cod_empresa=e.cod_empresa AND i.cod_rel=e.codigo
           WHERE e.u_os_manutencao=%s ORDER BY e.cod_empresa,e.codigo DESC,i.cod_interno""",(os_id,)).fetchall()
+    if not pode(user,"os_custo_realizado_ver"):
+        material_oc_ocultar_valores(sc)
+        for x in saidas:
+            x.pop("vl_custo_unitario",None);x.pop("vl_custo_total",None)
     return {"solicitacoes":sc,"saidas":saidas}
 
 
