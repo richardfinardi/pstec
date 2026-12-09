@@ -22,6 +22,7 @@ textarea{width:100%;min-height:105px;resize:vertical;border:1px solid var(--bord
 .perm-tools{margin-top:16px}.perm-table{max-height:65vh;overflow:auto;border:1px solid var(--border);border-radius:8px}.perm-table thead th{position:sticky;top:0;z-index:2;background:#f1f5f9}.perm-table th:not(:first-child),.perm-table td:not(:first-child){text-align:center}.perm-table td input{width:20px;height:20px;accent-color:#003b96;margin:0;cursor:pointer}.perm-group td{font-weight:750;background:#edf3fc;color:var(--blue)}.perm-table td:first-child{white-space:normal;min-width:210px}.perm-table .fixed{color:var(--muted);font-size:12px}.perm-table tr:hover td{background-color:#f7f9fc}@media(max-width:600px){.perm-table td,.perm-table th{padding:7px}.perm-tools button{font-size:12px;padding:8px}}
 .perm-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.perm-bulk select{width:auto}
 .user-identity{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.25;min-width:0}.bar .user-identity #userName{display:block;font-weight:600;overflow-wrap:anywhere}.user-identity #userProfile{display:block;font-size:12px;color:#d4e4fa;margin-top:4px;opacity:1}.bar #logout{flex-shrink:0}@media(max-width:500px){.user-identity #userName{font-size:13px}.user-identity #userProfile{font-size:11px}}
+.ch-history .note.note-latest{background:#eafaf3;border:1px solid #68cdb0;border-left:4px solid #008661}.note-latest-tag{display:inline-block;background:#d1fae5;color:#065f46;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.03em;padding:2px 6px;border-radius:5px;margin-bottom:5px}.ch-history .note-latest .note-meta{color:#14644c}
 </style>
 </head>
 <body>
@@ -381,7 +382,7 @@ function chHistory(card,id){
    try{
       const data=await request('/chamados/'+id+'/observacoes');notes.replaceChildren();
       if(!data.length)chElement(notes,'div','Nenhuma observação registrada.','ch-meta');
-      for(const n of data){const item=document.createElement('div');item.className='note';notes.append(item);chElement(item,'div',n.usuario_nome+' · '+new Date(n.criado_em).toLocaleString('pt-BR'),'note-meta');if(n.tipo==='OS_OBSERVACAO')chElement(item,'div','OS #'+n.os_origem_id,'ch-meta');chElement(item,'div',n.observacao,'note-text');}
+      for(const [index,n] of newestFirst(data).entries()){const item=historyNote(notes,index);chElement(item,'div',n.usuario_nome+' · '+new Date(n.criado_em).toLocaleString('pt-BR'),'note-meta');if(n.tipo==='OS_OBSERVACAO')chElement(item,'div','OS #'+n.os_origem_id,'ch-meta');chElement(item,'div',n.observacao,'note-text');}
    }catch(e){if(e.status===401)showLogin(e.message);else msg.textContent=e.message;}
    finally{reload.disabled=false;}
  }
@@ -527,8 +528,8 @@ async function osOpen(id){
     async function saveResult(result,obs=null){
       check.disabled=true;for(const x of row.querySelectorAll('button'))x.disabled=true;
       try{
-        await request('/os/'+o.id+'/checklist/'+i.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultado:result,observacao:obs})});
-        await osLoad();await osOpen(o.id);
+        const saved=await request('/os/'+o.id+'/checklist/'+i.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultado:result,observacao:obs})});
+        await osLoad();await osOpen(o.id);if(saved.validacao_automatica)osDMsg('Checklist concluído. OS encaminhada para validação.');
       }catch(e){check.checked=i.resultado==='EXECUTADA';osError(e,true);}
       finally{check.disabled=false;for(const x of row.querySelectorAll('button'))x.disabled=false;}
     }
@@ -563,12 +564,20 @@ function osPeople(target,people,assigned,papel,locked){
  if(!choices.length)osEl(target,'div','Nenhum usuário cadastrado.','os-meta');
 }
 function osSelected(id){return [...$(id).querySelectorAll('input:checked')].map(x=>Number(x.value));}
+function newestFirst(rows,key='criado_em'){
+ return [...rows].sort((a,b)=>new Date(b[key]).getTime()-new Date(a[key]).getTime()||(Number(b.id)||0)-(Number(a.id)||0));
+}
+function historyNote(parent,index){
+ const row=osEl(parent,'div',null,index===0?'note note-latest':'note');
+ if(index===0)osEl(row,'span','Mais recente','note-latest-tag');
+ return row;
+}
 function osHistories(box,o,hist,events,linked){
  const notes=osEl(box,'section',null,'ch-history');
  osEl(notes,'h3','OBSERVAÇÕES DA OS');
  const noteList=osEl(notes,'div');
- for(const e of events.filter(x=>x.tipo==='OBSERVACAO')){
-   const row=osEl(noteList,'div',null,'note');
+ for(const [index,e] of newestFirst(events.filter(x=>x.tipo==='OBSERVACAO')).entries()){
+   const row=historyNote(noteList,index);
    osEl(row,'div',e.usuario_nome+' · '+osDate(e.criado_em),'note-meta');
    osEl(row,'div',e.texto,'note-text');
    osEl(row,'div',e.compartilhado?'Compartilhada com chamado(s)':'Interna','os-meta');
@@ -578,12 +587,19 @@ function osHistories(box,o,hist,events,linked){
  const shareLabel=osEl(f,'label',null,'os-person');const share=osEl(shareLabel,'input');share.type='checkbox';share.disabled=!linked.length||!hasPerm('os_compartilhar');shareLabel.hidden=!hasPerm('os_compartilhar');shareLabel.append(' Compartilhar nos chamados vinculados');
  const actions=osEl(f,'div',null,'actions');const save=osEl(actions,'button','Salvar observação','note-save');save.type='submit';
  f.onsubmit=async e=>{e.preventDefault();if(!input.value.trim())return;save.disabled=true;try{await request('/os/'+o.id+'/observacoes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({observacao:input.value.trim(),compartilhar:share.checked})});await osOpen(o.id);}catch(e){osError(e,true);}finally{save.disabled=false;}};
- for(const c of linked){const section=osEl(box,'details',null,'ch-history');section.open=true;osEl(section,'summary','HISTÓRICO DO CHAMADO #'+c.chamado_id);const original=osEl(section,'div',null,'note');osEl(original,'div',c.solicitante+' · '+osDate(c.criado_em),'note-meta');osEl(original,'div',c.descricao,'note-text');
-   for(const n of c.observacoes){const row=osEl(section,'div',null,'note');osEl(row,'div',n.usuario_nome+' · '+osDate(n.criado_em),'note-meta');if(n.tipo==='OS_OBSERVACAO')osEl(row,'div','Observação compartilhada pela OS','os-meta');osEl(row,'div',n.observacao,'note-text');}
+ for(const c of linked){
+   const section=osEl(box,'details',null,'ch-history');section.open=true;osEl(section,'summary','HISTÓRICO DO CHAMADO #'+c.chamado_id);
+   const combined=newestFirst([{id:0,usuario_nome:c.solicitante,criado_em:c.criado_em,observacao:c.descricao,tipo:'ABERTURA_CHAMADO'},...c.observacoes]);
+   for(const [index,n] of combined.entries()){
+     const row=historyNote(section,index);osEl(row,'div',n.usuario_nome+' · '+osDate(n.criado_em),'note-meta');
+     if(n.tipo==='ABERTURA_CHAMADO')osEl(row,'div','Abertura do chamado','os-meta');
+     if(n.tipo==='OS_OBSERVACAO')osEl(row,'div','Observação compartilhada pela OS','os-meta');
+     osEl(row,'div',n.observacao,'note-text');
+   }
  }
  const log=osEl(box,'section',null,'ch-history');osEl(log,'h3','HISTÓRICO DA OS');
  const history=[...hist.map(h=>({date:h.data_evento,user:h.usuario,title:(h.status_anterior?osStatusLabels[h.status_anterior]+' → ':'')+osStatusLabels[h.status_novo],text:''})),...events.filter(e=>e.tipo!=='OBSERVACAO').map(e=>({date:e.criado_em,user:e.usuario_nome,title:({EDICAO:'Edição da OS',PROGRAMACAO:'Alteração de programação',STATUS:'Justificativa de movimentação',VINCULO:'Vinculação de chamado'})[e.tipo]||e.tipo,text:e.texto}))].sort((a,b)=>new Date(b.date)-new Date(a.date));
- for(const h of history){const row=osEl(log,'div',null,'note');osEl(row,'div',h.user+' · '+osDate(h.date),'note-meta');osEl(row,'strong',h.title);if(h.text)osEl(row,'div',h.text,'note-text');}
+ for(const [index,h] of history.entries()){const row=historyNote(log,index);osEl(row,'div',h.user+' · '+osDate(h.date),'note-meta');osEl(row,'strong',h.title);if(h.text)osEl(row,'div',h.text,'note-text');}
 }
 
 
